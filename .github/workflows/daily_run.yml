@@ -2,8 +2,10 @@ name: Daily TradingView Breadth Logger
 
 on:
   schedule:
-    # Runs at 10:15 UTC = 3:45 PM IST, Monday through Friday
+    # India Close: 10:15 UTC = 3:45 PM IST (Mon-Fri)
     - cron: '15 10 * * 1-5'
+    # US Close: 21:15 UTC = 4:15 PM EST / 5:15 PM EDT (Mon-Fri)
+    - cron: '15 21 * * 1-5'
   workflow_dispatch:
 
 jobs:
@@ -16,8 +18,17 @@ jobs:
           python-version: '3.11'
       - name: Install libraries
         run: pip install requests gspread
-      - name: Fetch TradingView data and update Google Sheet
+
+      - name: Fetch India Breadth (Scheduled 10:15 UTC or Manual)
+        if: github.event.schedule == '15 10 * * 1-5' || github.event_name == 'workflow_dispatch'
         env:
           GSHEET_ID: ${{ secrets.GSHEET_ID }}
           GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
         run: python fetch_breadth.py
+
+      - name: Fetch US Breadth (Scheduled 21:15 UTC or Manual)
+        if: github.event.schedule == '15 21 * * 1-5' || github.event_name == 'workflow_dispatch'
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+        run: python fetch_us_breadth.py
