@@ -1,42 +1,60 @@
+from datetime import datetime, timedelta, timezone
 import json
 import os
-from datetime import datetime, timedelta, timezone
 import gspread
-from tradingview_screener import Query, col
+import requests
 
 # 1. Connect to Google Sheets
 creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
 gc = gspread.service_account_from_dict(creds_dict)
 sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("Data")
 
-# 2. Helper to query TradingView India (NSE, Price > 10, MktCap > 5B INR, Turnover > 10M INR)
+# 2. Query TradingView India Scanner directly (NSE, Price > 10, MktCap > 5B INR, Turnover > 10M INR)
+TV_URL = "https://scanner.tradingview.com/india/scan"
+HEADERS = {"User-Agent": "Mozilla/5.0"}
+
+BASE_FILTERS = [
+    {"left": "exchange", "operation": "equal", "right": "NSE"},
+    {"left": "close", "operation": "greater", "right": 10},
+    {
+        "left": "market_cap_basic",
+        "operation": "greater",
+        "right": 5_000_000_000,
+    },
+    {"left": "Value.Traded", "operation": "greater", "right": 10_000_000},
+]
+
+
 def get_count(extra_filters=None):
-  q = (
-      Query()
-      .set_markets("india")
-      .select("name")
-      .where(
-          col("exchange") == "NSE",
-          col("close") > 10,
-          col("market_cap_basic") > 5_000_000_000,
-          col("Value.Traded") > 10_000_000,
-      )
-  )
+  filters = list(BASE_FILTERS)
   if extra_filters:
-    q = q.where(*extra_filters)
-  total_count, _ = q.limit(1).get_scanner_data()
-  return total_count
+    filters.extend(extra_filters)
+  payload = {
+      "filter": filters,
+      "options": {"lang": "en"},
+      "symbols": {"query": {"types": []}, "tickers": []},
+      "columns": ["name"],
+      "range": [0, 1],
+  }
+  resp = requests.post(TV_URL, json=payload, headers=HEADERS, timeout=20)
+  resp.raise_for_status()
+  return resp.json().get("totalCount", 0)
+
 
 # 3. Run all 9 scans
 universe = get_count()
-up_4 = get_count([col("change") > 4])
-down_4 = get_count([col("change") < -4])
-above_40dma = get_count([col("close") > col("SMA40")])
-above_20ema = get_count([col("close") > col("EMA20")])
-up_20_1m = get_count([col("Perf.1M") > 20])
-down_20_1m = get_count([col("Perf.1M") < -20])
-up_25_3m = get_count([col("Perf.3M") > 25])
-down_25_3m = get_count([col("Perf.3M") < -25])
+up_4 = get_count([{"left": "change", "operation": "greater", "right": 4}])
+down_4 = get_count([{"left": "change", "operation": "less", "right": -4}])
+above_40dma = get_count(
+    [{"left": "close", "operation": "greater", "right": "SMA40"}]
+)
+above_20ema = get_count(
+    [{"left": "close", "operation": "greater", "right": "EMA20"}]
+)
+up_20_1m = get_count([{"left": "Perf.1M", "operation": "greater", "right": 20}])
+down_20_1m = get_count([{"left": "Perf.1M", "operation": "less", "right": -20}])
+up_25_3m = get_count([{"left": "Perf.3M", "operation": "greater", "right": 25}])
+down_25_3m = get_count([{"left": "Perf.3M", "operation": "less", "right": -25}])
 
 # 4. Append row with IST date
 ist = timezone(timedelta(hours=5, minutes=30))
