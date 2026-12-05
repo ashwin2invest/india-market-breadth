@@ -21,7 +21,7 @@ BASE_FILTERS = [
         "operation": "greater",
         "right": 5_000_000_000,
     },
-    {"left": "Value.Traded", "operation": "greater", "right": 10_000_000},
+    {"left": "Value.Traded", "operation": "greater", "right": 5_000_000},
 ]
 
 
