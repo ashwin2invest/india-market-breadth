@@ -4,7 +4,7 @@ on:
   schedule:
     # Runs at 10:15 UTC = 3:45 PM IST, Monday through Friday
     - cron: '15 10 * * 1-5'
-  workflow_dispatch: # Allows you to click "Run workflow" manually anytime
+  workflow_dispatch:
 
 jobs:
   run-logger:
@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install libraries
-        run: pip install tradingview-screener gspread
+        run: pip install requests gspread
       - name: Fetch TradingView data and update Google Sheet
         env:
           GSHEET_ID: ${{ secrets.GSHEET_ID }}
