@@ -1,0 +1,24 @@
+name: Morning India Pre-Market Gappers
+
+on:
+  schedule:
+    # 03:45 UTC = 09:15 IST (Monday - Friday)
+    - cron: '45 3 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  scan-gappers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install libraries
+        run: pip install requests gspread google-genai
+      - name: Scan Gappers and Research Catalysts
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python fetch_gappers.py
