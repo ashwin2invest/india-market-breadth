@@ -15,20 +15,20 @@ sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("Gappers")
 # 2. Initialize Gemini client
 ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
-# 3. Query TradingView India Scanner (NSE, Price > 15, Gap > 2.2%, Chg > 2.2%, Vol > 1M)
+# 3. Query TradingView India Scanner (Matches Stock Screener: NSE, Price > 15, Gap > 2.2%, Vol > 1M, Stocks only)
 TV_URL = "https://scanner.tradingview.com/india/scan"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 payload = {
     "filter": [
         {"left": "exchange", "operation": "equal", "right": "NSE"},
+        {"left": "type", "operation": "equal", "right": "stock"},
         {"left": "close", "operation": "greater", "right": 15},
         {"left": "gap", "operation": "greater", "right": 2.2},
-        {"left": "change", "operation": "greater", "right": 2.2},
         {"left": "volume", "operation": "greater", "right": 1_000_000},
     ],
     "options": {"lang": "en"},
-    "symbols": {"query": {"types": []}, "tickers": []},
+    "symbols": {"query": {"types": ["stock"]}, "tickers": []},
     "columns": [
         "name",
         "description",
@@ -38,8 +38,8 @@ payload = {
         "relative_volume_10d_calc",
         "gap",
     ],
-    "sort": {"sortBy": "gap", "sortOrder": "desc"},
-    "range": [0, 10],
+    "sort": {"sortBy": "volume", "sortOrder": "desc"},
+    "range": [0, 15],
 }
 
 resp = requests.post(TV_URL, json=payload, headers=HEADERS, timeout=20)
@@ -52,13 +52,11 @@ today_str = datetime.now(ist).strftime("%Y-%m-%d")
 
 def research_catalyst(symbol, company_name, gap_pct):
   prompt = (
-      f"Research why Indian NSE stock {symbol} ({company_name}) is gapping up "
-      f"by {gap_pct:.2f}% around {today_str}. "
-      "Write ONLY a single concise 2-to-3 sentence summary (45 to 65 words"
-      " total) "
-      "explaining the primary catalyst, key financial/order figures, and"
-      " sector context. "
-      "Do NOT include headings, bullet points, titles, or labels—output plain"
+      f"Research why Indian NSE stock {symbol} ({company_name}) gapped up by"
+      f" {gap_pct:.2f}% at market open around {today_str}. Write ONLY a single"
+      " concise 2-to-3 sentence summary (45 to 65 words total) explaining the"
+      " primary catalyst, key financial/order figures, and sector context. Do"
+      " NOT include headings, bullet points, titles, or labels—output plain"
       " summary prose only."
   )
   try:
