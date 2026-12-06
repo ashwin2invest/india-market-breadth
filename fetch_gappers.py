@@ -3,6 +3,7 @@ import json
 import os
 import time
 from google import genai
+from google.genai import types
 import gspread
 import requests
 
@@ -11,10 +12,10 @@ creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
 gc = gspread.service_account_from_dict(creds_dict)
 sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("Gappers")
 
-# 2. Initialize Gemini client with Google Search grounding
+# 2. Initialize Gemini client
 ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
-# 3. Query TradingView India Scanner (NSE, Price > 15, Gap > 2.2%, Volume > 1M)
+# 3. Query TradingView India Scanner (NSE, Price > 15, Gap > 2.2%, Chg > 2.2%, Vol > 1M)
 TV_URL = "https://scanner.tradingview.com/india/scan"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
@@ -23,6 +24,7 @@ payload = {
         {"left": "exchange", "operation": "equal", "right": "NSE"},
         {"left": "close", "operation": "greater", "right": 15},
         {"left": "gap", "operation": "greater", "right": 2.2},
+        {"left": "change", "operation": "greater", "right": 2.2},
         {"left": "volume", "operation": "greater", "right": 1_000_000},
     ],
     "options": {"lang": "en"},
@@ -37,7 +39,7 @@ payload = {
         "gap",
     ],
     "sort": {"sortBy": "gap", "sortOrder": "desc"},
-    "range": [0, 25],  # Caps at top 25 gappers so the script finishes quickly
+    "range": [0, 10],
 }
 
 resp = requests.post(TV_URL, json=payload, headers=HEADERS, timeout=20)
@@ -51,22 +53,22 @@ today_str = datetime.now(ist).strftime("%Y-%m-%d")
 def research_catalyst(symbol, company_name, gap_pct):
   prompt = (
       f"Research why Indian NSE stock {symbol} ({company_name}) is gapping up "
-      f"by {gap_pct:.2f}% today ({today_str}). Search recent news, exchange"
-      " filings, "
-      "quarterly results, order wins, block deals, or analyst upgrades from the"
-      " last 48 hours. "
-      "Provide a detailed, well-structured catalyst report (around 800-1000"
-      " words) covering: "
-      "1) Primary Catalyst & News Details, 2) Financial/Order Numbers & Impact,"
-      " and "
-      "3) Sector/Peer Context. If no specific news is found, state that"
-      " clearly."
+      f"by {gap_pct:.2f}% around {today_str}. "
+      "Write ONLY a single concise 2-to-3 sentence summary (45 to 65 words"
+      " total) "
+      "explaining the primary catalyst, key financial/order figures, and"
+      " sector context. "
+      "Do NOT include headings, bullet points, titles, or labels—output plain"
+      " summary prose only."
   )
   try:
     response = ai_client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=prompt,
-        config={"tools": [{"google_search": {}}]},
+        config=types.GenerateContentConfig(
+            tools=[types.Tool(google_search=types.GoogleSearch())],
+            temperature=0.3,
+        ),
     )
     return response.text.strip()
   except Exception as e:
@@ -88,7 +90,7 @@ for item in items:
   rows_to_add.append(
       [today_str, symbol, volume, chg_pct, industry, rel_vol, catalyst_summary]
   )
-  time.sleep(2)  # Brief pause to respect free-tier API rate limits
+  time.sleep(5)
 
 if rows_to_add:
   sheet.append_rows(rows_to_add, value_input_option="USER_ENTERED")
