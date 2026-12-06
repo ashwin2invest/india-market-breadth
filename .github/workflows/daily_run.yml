@@ -26,6 +26,13 @@ jobs:
           GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
         run: python fetch_breadth.py
 
+      - name: Fetch IND-EP-2B Symbols (Scheduled 10:15 UTC or Manual)
+        if: github.event.schedule == '15 10 * * 1-5' || github.event_name == 'workflow_dispatch'
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+        run: python fetch_ep_2b.py
+
       - name: Fetch US Breadth (Scheduled 21:15 UTC or Manual)
         if: github.event.schedule == '15 21 * * 1-5' || github.event_name == 'workflow_dispatch'
         env:
