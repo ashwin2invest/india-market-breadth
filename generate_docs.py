@@ -40,7 +40,6 @@ gappers_code = read_file("fetch_gappers.py")
 daily_yml = read_file(".github/workflows/daily_run.yml")
 gappers_yml = read_file(".github/workflows/morning_gappers.yml")
 
-# Extract live parameters directly from your code
 in_price = extract_number(india_code, "close", "10")
 in_mcap = extract_number(india_code, "market_cap_basic", "5,000,000,000")
 in_val = extract_number(india_code, "Value.Traded", "5,000,000")
@@ -60,57 +59,85 @@ morning_crons = extract_crons(gappers_yml)
 ist = timezone(timedelta(hours=5, minutes=30))
 updated_at = datetime.now(ist).strftime("%Y-%m-%d %H:%M IST")
 
-md = f"""# Market Breadth & Pre-Market Gapper Automation
+html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Market Breadth &amp; Pre-Market Gapper Automation</title>
+  <style>
+    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; color: #1f2937; max-width: 900px; margin: 40px auto; padding: 0 20px; background: #f9fafb; }}
+    .card {{ background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 24px 28px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }}
+    h1 {{ font-size: 1.75rem; margin-top: 0; color: #111827; }}
+    h2 {{ font-size: 1.25rem; color: #111827; border-bottom: 2px solid #f3f4f6; padding-bottom: 8px; margin-top: 0; }}
+    .meta {{ color: #6b7280; font-size: 0.9rem; margin-bottom: 0; }}
+    table {{ width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.92rem; }}
+    th, td {{ text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }}
+    th {{ background: #f3f4f6; font-weight: 600; color: #374151; }}
+    code {{ background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-size: 0.88em; color: #b91c1c; }}
+    ul {{ padding-left: 20px; margin: 8px 0 0; }}
+    li {{ margin-bottom: 8px; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Market Breadth &amp; Pre-Market Gapper Automation</h1>
+    <p class="meta">Auto-generated directly from repository scripts &amp; workflows &bull; Last updated: <strong>{updated_at}</strong></p>
+  </div>
 
-*Auto-generated directly from repository scripts & workflows • Last updated: **{updated_at}***
+  <div class="card">
+    <h2>1. Automated Execution Schedule</h2>
+    <table>
+      <thead>
+        <tr><th>Workflow</th><th>File</th><th>Cron (UTC)</th><th>Local Market Time</th><th>Action Performed</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '45 3 * * 1-5'}</code></td><td><strong>09:15 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>Gappers</code> tab</td></tr>
+        <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>Data</code> tab</td></tr>
+        <tr><td><strong>US Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NYSE/NASDAQ breadth metrics to <code>US_Data</code> tab</td></tr>
+        <tr><td><strong>Missing-Entry Watchdog</strong></td><td>Google Apps Script</td><td>Daily Timer</td><td><strong>16:30 IST</strong> (Mon&ndash;Fri)</td><td>Emails alert if today's <code>Data</code> row is missing (skips weekends)</td></tr>
+      </tbody>
+    </table>
+  </div>
 
----
+  <div class="card">
+    <h2>2. Daily Market Breadth Logger (<code>Data</code> &amp; <code>US_Data</code> Tabs)</h2>
+    <p>Both breadth scripts query TradingView's scanner API across 9 dimensions: <strong>Total Universe</strong>, <strong>Up 4%+</strong>, <strong>Down 4%+</strong>, <strong>Above 40 DMA</strong>, <strong>Above 20 EMA</strong>, <strong>Up 20%+ (1M)</strong>, <strong>Down 20%+ (1M)</strong>, <strong>Up 25%+ (3M)</strong>, and <strong>Down 25%+ (3M)</strong>.</p>
+    <table>
+      <thead>
+        <tr><th>Market</th><th>Script</th><th>Exchanges</th><th>Min Price</th><th>Min Market Cap</th><th>Min Daily Turnover</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>India</strong></td><td><code>fetch_breadth.py</code></td><td>NSE</td><td><code>&gt; {in_price} INR</code></td><td><code>&gt; {in_mcap} INR</code></td><td><code>&gt; {in_val} INR</code></td></tr>
+        <tr><td><strong>United States</strong></td><td><code>fetch_us_breadth.py</code></td><td>NYSE, NASDAQ</td><td><code>&gt; ${us_price}</code></td><td><code>&gt; ${us_mcap}</code></td><td><code>&gt; ${us_val}</code></td></tr>
+      </tbody>
+    </table>
+  </div>
 
-## 1. Automated Execution Schedule
+  <div class="card">
+    <h2>3. Morning Pre-Market Gapper &amp; AI Catalyst Scanner (<code>Gappers</code> Tab)</h2>
+    <ul>
+      <li><strong>Exchange &amp; Asset Type:</strong> <code>NSE</code> (<code>stock</code> only &mdash; ETFs excluded)</li>
+      <li><strong>Minimum Price:</strong> <code>&gt; {gap_price} INR</code></li>
+      <li><strong>Minimum Opening Gap:</strong> <code>&gt; {gap_pct}%</code> (captures gap-ups even if intraday profit-booking pulls <code>Chg %</code> lower)</li>
+      <li><strong>Minimum Volume:</strong> <code>&gt; {gap_vol}</code> shares</li>
+      <li><strong>AI Research Model:</strong> <code>{ai_model}</code> with live Google Search Grounding</li>
+    </ul>
+  </div>
 
-| Workflow | File | Cron (UTC) | Local Market Time | Action Performed |
-| :--- | :--- | :--- | :--- | :--- |
-| **Morning India Gappers** | `morning_gappers.yml` | `{morning_crons[0] if morning_crons else '45 3 * * 1-5'}` | **09:15 IST** (Mon–Fri) | Scans NSE gappers, researches AI catalysts, appends to `Gappers` tab |
-| **India Market Breadth** | `daily_run.yml` | `{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}` | **15:45 IST** (Mon–Fri) | Logs 9 NSE breadth metrics to `Data` tab |
-| **US Market Breadth** | `daily_run.yml` | `{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}` | **16:15 EST** (Mon–Fri) | Logs 9 NYSE/NASDAQ breadth metrics to `US_Data` tab |
-| **Missing-Entry Watchdog** | Google Apps Script | Daily Timer | **16:30 IST** (Mon–Fri) | Emails alert if today's `Data` row is missing (skips weekends) |
-
----
-
-## 2. Daily Market Breadth Logger (`Data` & `US_Data` Tabs)
-
-Both breadth scripts query TradingView's scanner API across 9 breadth dimensions: **Total Universe**, **Up 4%+**, **Down 4%+**, **Above 40 DMA**, **Above 20 EMA**, **Up 20%+ (1M)**, **Down 20%+ (1M)**, **Up 25%+ (3M)**, and **Down 25%+ (3M)**.
-
-### Live Universe Liquidity Filters (Auto-Extracted from Code)
-
-| Market | Script | Exchanges | Min Price | Min Market Cap | Min Daily Turnover (`Price × Vol`) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **India** | `fetch_breadth.py` | NSE | `> {in_price} INR` | `> {in_mcap} INR` | `> {in_val} INR` |
-| **United States** | `fetch_us_breadth.py` | NYSE, NASDAQ | `> ${us_price}` | `> ${us_mcap}` | `> ${us_val}` |
-
----
-
-## 3. Morning Pre-Market Gapper & AI Catalyst Scanner (`Gappers` Tab)
-
-Every weekday morning at market open, `fetch_gappers.py` scans NSE equities, extracts **Symbol, Volume, Chg %, Industry, and Relative Volume**, and uses Google Search-grounded AI to summarize the opening catalyst.
-
-* **Exchange & Asset Type:** `NSE` (`stock` only — ETFs excluded)
-* **Minimum Price:** `> {gap_price} INR`
-* **Minimum Opening Gap:** `> {gap_pct}%` (captures gap-ups even if intraday profit-booking pulls `Chg %` lower)
-* **Minimum Volume:** `> {gap_vol}` shares
-* **AI Research Model:** `{ai_model}` with live Google Search Grounding
-
----
-
-## 4. Mobile Dashboard & Regime Rules (`Mobile` Tab)
-
-The `Mobile` tab reads the bottom row (`COUNTA`) of `Data`, `US_Data`, and `Gappers` automatically:
-* **Market Stages:** `WASHOUT` (`20 EMA < 15%`), `THRUST` (`Up 4%+ >= 250` IN / `500` US), `BOUNCE` (`20 EMA >= 30%` & `40 DMA < 40%`), `TREND` (`40 DMA >= 50%`), or `BREAKDOWN`.
-* **Chop / Regime Quality Detector:** Compares today vs. yesterday (`COUNTA - 1`) to flag **Failed Follow-Through** (strong `Up 4%+` yesterday followed by falling `20 EMA %` today), **Ping-Pong Reversals**, or **Sideways Dead-Zones**.
+  <div class="card">
+    <h2>4. Mobile Dashboard &amp; Regime Rules (<code>Mobile</code> Tab)</h2>
+    <ul>
+      <li><strong>Market Stages:</strong> <code>WASHOUT</code> (20 EMA &lt; 15%), <code>THRUST</code> (Up 4%+ &ge; 250 IN / 500 US), <code>BOUNCE</code> (20 EMA &ge; 30% &amp; 40 DMA &lt; 40%), <code>TREND</code> (40 DMA &ge; 50%), or <code>BREAKDOWN</code>.</li>
+      <li><strong>Chop / Regime Quality Detector:</strong> Compares today vs. yesterday (<code>COUNTA - 1</code>) to flag <strong>Failed Follow-Through</strong> (strong Up 4%+ yesterday followed by falling 20 EMA % today), <strong>Ping-Pong Reversals</strong>, or <strong>Sideways Dead-Zones</strong>.</li>
+    </ul>
+  </div>
+</body>
+</html>
 """
 
 os.makedirs("docs", exist_ok=True)
-with open("docs/index.md", "w", encoding="utf-8") as f:
-  f.write(md)
+with open("docs/index.html", "w", encoding="utf-8") as f:
+  f.write(html)
 
-print("Successfully generated docs/index.md")
+print("Successfully generated docs/index.html")
