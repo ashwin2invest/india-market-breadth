@@ -64,7 +64,7 @@ def research_catalyst(symbol, company_name, gap_pct):
   )
   try:
     response = ai_client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=prompt,
         config={"tools": [{"google_search": {}}]},
     )
