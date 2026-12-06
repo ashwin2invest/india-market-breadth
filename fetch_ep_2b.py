@@ -22,7 +22,7 @@ payload = {
         {"left": "close", "operation": "greater", "right": 10},
         {"left": "market_cap_basic", "operation": "greater", "right": 5_000_000_000},
         {"left": "change_from_open", "operation": "greater", "right": 2.5},
-        {"left": "Value.Traded", "operation": "greater", "right": 1_800_000_000},
+        {"left": "Value.Traded", "operation": "greater", "right": 1_500_000_000},
     ],
     "options": {"lang": "en"},
     "symbols": {"query": {"types": ["stock"]}, "tickers": []},
