@@ -2,8 +2,8 @@ name: Morning India Pre-Market Gappers
 
 on:
   schedule:
-    # 03:45 UTC = 09:15 IST (Monday - Friday)
-    - cron: '45 3 * * 1-5'
+    # 03:48 UTC = 09:18 IST (Monday - Friday)
+    - cron: '48 3 * * 1-5'
   workflow_dispatch:
 
 jobs:
