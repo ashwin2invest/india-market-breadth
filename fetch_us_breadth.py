@@ -74,10 +74,10 @@ if today_str in existing_dates:
   row_num = existing_dates.index(today_str) + 1
   sheet.update(
       range_name=f"A{row_num}:J{row_num}",
-      values=[row_data],
+      values=[row],
       value_input_option="USER_ENTERED",
   )
   print(f"Updated existing row {row_num} for {today_str} in US_Data.")
 else:
-  sheet.append_row(row_data, value_input_option="USER_ENTERED")
+  sheet.append_row(row, value_input_option="USER_ENTERED")
   print(f"Appended new row for {today_str} in US_Data.")
