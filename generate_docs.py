@@ -42,6 +42,8 @@ ind10_code = read_file("fetch_ind_10_percent.py")
 us20_code = read_file("fetch_us_20_percent.py")
 daily_yml = read_file(".github/workflows/daily_run.yml")
 gappers_yml = read_file(".github/workflows/morning_gappers.yml")
+watchlist_yml = read_file(".github/workflows/watchlist_email.yml")
+watchlist_code = read_file("send_watchlist_email.py")
 
 in_price = extract_number(india_code, "close", "10")
 in_mcap = extract_number(india_code, "market_cap_basic", "5,000,000,000")
@@ -71,6 +73,9 @@ us20_perf_w = extract_number(us20_code, "Perf.W", "20")
 
 daily_crons = extract_crons(daily_yml)
 morning_crons = extract_crons(gappers_yml)
+watchlist_crons = extract_crons(watchlist_yml)
+lookback_match = re.search(r"LOOKBACK_COUNT\s*=\s*(\d+)", watchlist_code)
+watchlist_lookback = lookback_match.group(1) if lookback_match else "5"
 
 ist = timezone(timedelta(hours=5, minutes=30))
 updated_at = datetime.now(ist).strftime("%Y-%m-%d %H:%M IST")
@@ -109,6 +114,7 @@ html = f"""<!DOCTYPE html>
       </thead>
       <tbody>
         <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '45 3 * * 1-5'}</code></td><td><strong>09:15 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>Gappers</code> tab</td></tr>
+        <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code> &amp; <code>Gappers</code></td></tr>
         <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>Data</code> tab</td></tr>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols horizontally by date into <code>IND-EP-2B</code> tab</td></tr>
         <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>Study-10Per</code> tab</td></tr>
@@ -175,6 +181,14 @@ html = f"""<!DOCTYPE html>
     <ul>
       <li><strong>Market Stages:</strong> <code>WASHOUT</code> (20 EMA &lt; 15%), <code>THRUST</code> (Up 4%+ &ge; 250 IN / 500 US), <code>BOUNCE</code> (20 EMA &ge; 30% &amp; 40 DMA &lt; 40%), <code>TREND</code> (40 DMA &ge; 50%), or <code>BREAKDOWN</code>.</li>
       <li><strong>Chop / Regime Quality Detector:</strong> Compares today vs. yesterday (<code>COUNTA - 1</code>) to flag <strong>Failed Follow-Through</strong> (strong Up 4%+ yesterday followed by falling 20 EMA % today), <strong>Ping-Pong Reversals</strong>, or <strong>Sideways Dead-Zones</strong>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>7. Daily Watchlist Email (<code>send_watchlist_email.py</code>)</h2>
+    <p>Runs at 15:00 IST (Mon&ndash;Fri) via Gmail SMTP and emails comma-separated bare symbols for direct TradingView watchlist import:</p>
+    <ul>
+      <li><strong><code>IND-EP-2B</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> non-empty date columns (newest column first).</li>
+      <li><strong><code>Gappers</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> unique dates in Column A (reading tickers from Column B).</li>
     </ul>
   </div>
 </body>

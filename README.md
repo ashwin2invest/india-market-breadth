@@ -9,6 +9,7 @@ Automated pipeline that queries TradingView's stock scanner APIs, enriches morni
 ```text
 TradingView Scanner API (India & US)
    ├── 09:18 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [Gappers]
+   ├── 15:00 IST (Mon–Fri) ──▶ send_watchlist_email.py            ──▶ Email (IND-EP-2B & Gappers last 5)
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_breadth.py                   ──▶ Google Sheet: [Data]
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_ep_2b.py                     ──▶ Google Sheet: [IND-EP-2B]
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_ind_10_percent.py            ──▶ Google Sheet: [Study-10Per]
@@ -35,7 +36,8 @@ Push to main (*.py / workflows) ──▶ update_docs.yml ──▶ generate_doc
 | `fetch_ind_10_percent.py` | `Study-10Per` | TradingView India (`NSE`)<br>`close > 10` INR, `volume\|1W > 100,000`, `Perf.W > 10` (Up) / `Perf.W < -10` (Down) | Counts NSE stocks up/down >10% over 1W via `weekly_movers_helper.py`, upserts today's IST row in `A:D` (positive counts in `B:C`, `=-C` helper in `D`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
 | `fetch_us_20_percent.py` | `Study-US-20Per` | TradingView America (`NASDAQ`, `NYSE`, `AMEX` [NYSE Arca])<br>`close > 3` USD, `volume\|1W > 100,000`, `Perf.W > 20` (Up) / `Perf.W < -20` (Down) | Counts US stocks up/down >20% over 1W via `weekly_movers_helper.py`, upserts today's US Eastern (`UTC-5`) row in `A:D` (`=-C` helper in `D`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
 | `weekly_movers_helper.py` | `Study-10Per`, `Study-US-20Per` | Shared helper module | Implements TradingView count queries, `A:D` row upsert + column `D` formula backfill, and diverging stacked column chart creation/upgrade (`SHOW_ALL`). |
-| `generate_docs.py` | `docs/index.html` (GitHub Pages) | Parses `fetch_*.py` and `.github/workflows/*.yml` | Extracts filter thresholds, AI model name, and cron expressions via regex and generates a static HTML dashboard at `docs/index.html`. |
+| `send_watchlist_email.py` | Reads `IND-EP-2B`, `Gappers` | Google Sheets (`IND-EP-2B` last 5 columns, `Gappers` last 5 unique dates) | Deduplicates bare tickers under tab headings (`IND-EP-2B` and `Gappers`) as comma-separated lists and emails them via Gmail SMTP (`smtp.gmail.com:465`). |
+| `generate_docs.py` | `docs/index.html` (GitHub Pages) | Parses `fetch_*.py`, `send_watchlist_email.py`, and `.github/workflows/*.yml` | Extracts filter thresholds, AI model name, and cron expressions via regex and generates a static HTML dashboard at `docs/index.html`. |
 
 ### Breadth Metrics Logged (`fetch_breadth.py` & `fetch_us_breadth.py`)
 Both breadth scripts write the following 10 columns (`A` through `J`) using `USER_ENTERED` formatting:
@@ -92,6 +94,7 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
 | Workflow File | Name | Triggers | Runs | Required Secrets |
 | :--- | :--- | :--- | :--- | :--- |
 | `.github/workflows/morning_gappers.yml` | Morning India Pre-Market Gappers | `cron: '48 3 * * 1-5'` (03:48 UTC / 09:18 IST, Mon–Fri), `workflow_dispatch` | `fetch_gappers.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
+| `.github/workflows/watchlist_email.yml` | Daily TradingView Watchlist Email | `cron: '30 9 * * 1-5'` (09:30 UTC / 15:00 IST, Mon–Fri), `workflow_dispatch` | `send_watchlist_email.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` |
 | `.github/workflows/daily_run.yml` | Daily TradingView Breadth Logger | `cron: '15 10 * * 1-5'` (10:15 UTC / 15:45 IST, Mon–Fri)<br>`cron: '15 21 * * 1-5'` (21:15 UTC / 16:15 EST / 17:15 EDT, Mon–Fri)<br>`workflow_dispatch` | **10:15 UTC or manual:** `fetch_breadth.py`, `fetch_ep_2b.py`, `fetch_ind_10_percent.py`<br>**21:15 UTC or manual:** `fetch_us_breadth.py`, `fetch_us_20_percent.py` | `GSHEET_ID`, `GCP_CREDENTIALS` |
 | `.github/workflows/update_docs.yml` | Auto-Update GitHub Pages Documentation | `push` to `main` modifying `*.py`, `.github/workflows/*.yml`, or `generate_docs.py`; `workflow_dispatch` | `generate_docs.py` -> deploys `docs/` to GitHub Pages | GitHub Pages permissions (`pages: write`, `id-token: write`) |
 

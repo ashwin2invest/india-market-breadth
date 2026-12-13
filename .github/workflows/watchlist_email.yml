@@ -1,0 +1,25 @@
+name: Daily TradingView Watchlist Email
+
+on:
+  schedule:
+    # 09:30 UTC = 15:00 IST / 3:00 PM IST (Monday - Friday)
+    - cron: '30 9 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  send-watchlist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install libraries
+        run: pip install gspread
+      - name: Extract Symbols and Send Watchlist Email
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: python send_watchlist_email.py
