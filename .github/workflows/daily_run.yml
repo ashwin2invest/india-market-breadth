@@ -46,3 +46,10 @@ jobs:
           GSHEET_ID: ${{ secrets.GSHEET_ID }}
           GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
         run: python fetch_us_breadth.py
+
+      - name: Fetch US 20% Weekly Movers (Scheduled 21:15 UTC or Manual)
+        if: github.event.schedule == '15 21 * * 1-5' || github.event_name == 'workflow_dispatch'
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+        run: python fetch_us_20_percent.py

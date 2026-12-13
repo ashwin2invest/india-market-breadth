@@ -39,6 +39,7 @@ us_code = read_file("fetch_us_breadth.py")
 gappers_code = read_file("fetch_gappers.py")
 ep_code = read_file("fetch_ep_2b.py")
 ind10_code = read_file("fetch_ind_10_percent.py")
+us20_code = read_file("fetch_us_20_percent.py")
 daily_yml = read_file(".github/workflows/daily_run.yml")
 gappers_yml = read_file(".github/workflows/morning_gappers.yml")
 
@@ -63,6 +64,10 @@ ep_val = extract_number(ep_code, "Value.Traded", "2,000,000,000")
 ind10_price = extract_number(ind10_code, "close", "10")
 ind10_vol_1w = extract_number(ind10_code, "volume|1W", "100,000")
 ind10_perf_w = extract_number(ind10_code, "Perf.W", "10")
+
+us20_price = extract_number(us20_code, "close", "3")
+us20_vol_1w = extract_number(us20_code, "volume|1W", "100,000")
+us20_perf_w = extract_number(us20_code, "Perf.W", "20")
 
 daily_crons = extract_crons(daily_yml)
 morning_crons = extract_crons(gappers_yml)
@@ -108,6 +113,7 @@ html = f"""<!DOCTYPE html>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols horizontally by date into <code>IND-EP-2B</code> tab</td></tr>
         <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>Study-10Per</code> tab</td></tr>
         <tr><td><strong>US Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NYSE/NASDAQ breadth metrics to <code>US_Data</code> tab</td></tr>
+        <tr><td><strong>US 20% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs US 1W &plusmn;{us20_perf_w}% counts &amp; diverging column chart to <code>Study-US-20Per</code> tab</td></tr>
         <tr><td><strong>Missing-Entry Watchdog</strong></td><td>Google Apps Script</td><td>Daily Timer</td><td><strong>16:30 IST</strong> (Mon&ndash;Fri)</td><td>Emails alert if today's <code>Data</code> row is missing (skips weekends)</td></tr>
       </tbody>
     </table>
@@ -151,14 +157,17 @@ html = f"""<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>5. Weekly 10% Movers Scanner (<code>Study-10Per</code> Tab)</h2>
-    <p>Executed at India market close by <code>fetch_ind_10_percent.py</code>, upserting today&rsquo;s IST counts into <code>Study-10Per</code> (<code>A:D</code>, with <code>D</code> holding <code>=-C</code>) and maintaining a diverging stacked column chart (green Up 10%+ above 0, red Down 10%+ below 0).</p>
-    <ul>
-      <li><strong>Exchange:</strong> <code>NSE</code></li>
-      <li><strong>Minimum Price:</strong> <code>&gt; {ind10_price} INR</code></li>
-      <li><strong>Minimum Weekly Volume (<code>Vol, 1W</code>):</strong> <code>&gt; {ind10_vol_1w}</code> shares</li>
-      <li><strong>Weekly Performance (<code>Perf, 1W</code>):</strong> <code>&gt; {ind10_perf_w}%</code> (Up) and <code>&lt; -{ind10_perf_w}%</code> (Down)</li>
-    </ul>
+    <h2>5. Weekly Movers Scanners (<code>Study-10Per</code> &amp; <code>Study-US-20Per</code> Tabs)</h2>
+    <p>Executed at market close by <code>fetch_ind_10_percent.py</code> and <code>fetch_us_20_percent.py</code> (via <code>weekly_movers_helper.py</code>), upserting daily counts into <code>A:D</code> (with <code>D</code> holding <code>=-C</code>) and maintaining diverging stacked column charts (green Up bars above 0, red Down bars below 0).</p>
+    <table>
+      <thead>
+        <tr><th>Market</th><th>Script &amp; Tab</th><th>Exchanges</th><th>Min Price</th><th>Min Vol (1W)</th><th>Perf (1W)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>India</strong></td><td><code>fetch_ind_10_percent.py</code> &rarr; <code>Study-10Per</code></td><td>NSE</td><td><code>&gt; {ind10_price} INR</code></td><td><code>&gt; {ind10_vol_1w}</code></td><td><code>&gt; {ind10_perf_w}%</code> / <code>&lt; -{ind10_perf_w}%</code></td></tr>
+        <tr><td><strong>United States</strong></td><td><code>fetch_us_20_percent.py</code> &rarr; <code>Study-US-20Per</code></td><td>NASDAQ, NYSE, NYSE Arca (<code>AMEX</code>)</td><td><code>&gt; ${us20_price}</code></td><td><code>&gt; {us20_vol_1w}</code></td><td><code>&gt; {us20_perf_w}%</code> / <code>&lt; -{us20_perf_w}%</code></td></tr>
+      </tbody>
+    </table>
   </div>
 
   <div class="card">
