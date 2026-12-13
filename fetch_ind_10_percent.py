@@ -143,7 +143,7 @@ def ensure_diverging_chart():
 
   chart_spec = {
       "title": CHART_TITLE,
-      "hiddenDimensionStrategy": "SHOW_HIDDEN_ROWS_AND_COLUMNS",
+      "hiddenDimensionStrategy": "SHOW_ALL",
       "basicChart": {
           "chartType": "COLUMN",
           "stackedType": "STACKED",
