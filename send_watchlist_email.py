@@ -73,10 +73,16 @@ def format_email_body(ep_symbols, gapper_symbols):
 
 
 def send_email(subject, body):
-  """Send plain-text email via Gmail SMTP over SSL."""
-  gmail_user = os.environ["GMAIL_USER"]
-  gmail_app_password = os.environ["GMAIL_APP_PASSWORD"]
-  recipient = os.environ.get("RECIPIENT_EMAIL", RECIPIENT_EMAIL)
+  """Send plain-text email via Gmail SMTP (port 465 SSL with 587 STARTTLS fallback)."""
+  gmail_user = os.environ.get("GMAIL_USER", "").strip()
+  gmail_app_password = "".join(os.environ.get("GMAIL_APP_PASSWORD", "").split())
+  recipient = os.environ.get("RECIPIENT_EMAIL", RECIPIENT_EMAIL).strip()
+
+  if not gmail_user or not gmail_app_password:
+    raise RuntimeError(
+        "GMAIL_USER and GMAIL_APP_PASSWORD GitHub Secrets must both be set "
+        "and non-empty (use a 16-character Google App Password)."
+    )
 
   msg = EmailMessage()
   msg["Subject"] = subject
@@ -84,9 +90,17 @@ def send_email(subject, body):
   msg["To"] = recipient
   msg.set_content(body)
 
-  with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as smtp:
-    smtp.login(gmail_user, gmail_app_password)
-    smtp.send_message(msg)
+  try:
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as smtp:
+      smtp.login(gmail_user, gmail_app_password)
+      smtp.send_message(msg)
+  except smtplib.SMTPServerDisconnected:
+    with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+      smtp.ehlo()
+      smtp.starttls()
+      smtp.ehlo()
+      smtp.login(gmail_user, gmail_app_password)
+      smtp.send_message(msg)
 
 
 def main():
