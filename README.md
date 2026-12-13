@@ -1,1 +1,105 @@
-# india-market-breadth
+# India & US Market Breadth Automation
+
+Automated pipeline that queries TradingView's stock scanner APIs, enriches morning NSE gappers with AI-researched catalysts via Google Gemini, writes structured data into Google Sheets, and publishes live architecture documentation to GitHub Pages.
+
+---
+
+## Architecture Overview
+
+```text
+TradingView Scanner API (India & US)
+   ├── 09:18 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [Gappers]
+   ├── 15:45 IST (Mon–Fri) ──▶ fetch_breadth.py                   ──▶ Google Sheet: [Data]
+   ├── 15:45 IST (Mon–Fri) ──▶ fetch_ep_2b.py                     ──▶ Google Sheet: [IND-EP-2B]
+   ├── 15:45 IST (Mon–Fri) ──▶ fetch_ind_10_percent.py            ──▶ Google Sheet: [Study-10Per]
+   └── 16:15 EST (Mon–Fri) ──▶ fetch_us_breadth.py                ──▶ Google Sheet: [US_Data]
+                                                                          │
+                                                                          ▼
+                                                                   Google Sheet: [Mobile]
+                                                                 (Dashboard & Regime Rules)
+
+Push to main (*.py / workflows) ──▶ update_docs.yml ──▶ generate_docs.py ──▶ GitHub Pages (docs/index.html)
+```
+
+---
+
+## Scripts & Exact Roles
+
+| Script | Target Tab | Data Source & Filters | Role |
+| :--- | :--- | :--- | :--- |
+| `fetch_breadth.py` | `Data` | TradingView India (`NSE`)<br>`close > 10` INR, `market_cap_basic > 5,000,000,000` INR, `Value.Traded > 5,000,000` INR | Computes 9 daily NSE breadth counts and upserts today's IST (`UTC+5:30`) row in columns `A:J`. |
+| `fetch_us_breadth.py` | `US_Data` | TradingView America (`NYSE`, `NASDAQ`)<br>`close > 5` USD, `market_cap_basic > 300,000,000` USD, `Value.Traded > 10,000,000` USD | Computes the same 9 daily US breadth counts and upserts today's US Eastern (`UTC-5`) row in columns `A:J`. |
+| `fetch_gappers.py` | `Gappers` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 15` INR, `gap > 2.2%`, `volume > 1,000,000` shares (top 15 by volume) | Scans morning NSE gappers, queries `gemini-3.5-flash-lite` with Google Search grounding (`temperature=0.3`, 5s delay between stocks) for a 45–65 word catalyst summary, and appends rows with IST date. |
+| `fetch_ep_2b.py` | `IND-EP-2B` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 10` INR, `market_cap_basic > 5,000,000,000` INR, `change_from_open > 2.5%`, `Value.Traded > 1,500,000,000` INR (top 100 by `Value.Traded`) | Scans end-of-day Episodic Pivot candidates and upserts today's IST date header + vertical list of matching symbols into a single column. |
+| `fetch_ind_10_percent.py` | `Study-10Per` | TradingView India (`NSE`)<br>`close > 10` INR, `volume\|1W > 100,000`, `Perf.W > 10` (Up) / `Perf.W < -10` (Down) | Counts NSE stocks up/down >10% over 1W, upserts today's IST row in `A:C`, and ensures a column chart (green Up bars, red Down bars) exists on the sheet. |
+| `generate_docs.py` | `docs/index.html` (GitHub Pages) | Parses `fetch_*.py` and `.github/workflows/*.yml` | Extracts filter thresholds, AI model name, and cron expressions via regex and generates a static HTML dashboard at `docs/index.html`. |
+
+### Breadth Metrics Logged (`fetch_breadth.py` & `fetch_us_breadth.py`)
+Both breadth scripts write the following 10 columns (`A` through `J`) using `USER_ENTERED` formatting:
+1. **Date** (`YYYY-MM-DD`)
+2. **Universe** (all symbols matching base filters)
+3. **Up 4%+** (`change > 4`)
+4. **Down 4%+** (`change < -4`)
+5. **Above 40 DMA** (`close > SMA40`)
+6. **Above 20 EMA** (`close > EMA20`)
+7. **Up 20%+ (1M)** (`Perf.1M > 20`)
+8. **Down 20%+ (1M)** (`Perf.1M < -20`)
+9. **Up 25%+ (3M)** (`Perf.3M > 25`)
+10. **Down 25%+ (3M)** (`Perf.3M < -25`)
+
+---
+
+## Google Sheet Tabs
+
+The target spreadsheet (`GSHEET_ID`) contains six tabs:
+
+1. **`Data`** — Daily end-of-day NSE market breadth time series (columns `A:J`), written by `fetch_breadth.py`. Also monitored by an external Google Apps Script Missing-Entry Watchdog (16:30 IST, Mon–Fri) that sends an email alert if today's row is missing.
+2. **`US_Data`** — Daily end-of-day NYSE/NASDAQ market breadth time series (columns `A:J`), written by `fetch_us_breadth.py`.
+3. **`Gappers`** — Morning NSE gap-up log written by `fetch_gappers.py` with 7 columns: Date (IST), Symbol, Volume, Change %, Industry, 10-Day Relative Volume, and Gemini AI Catalyst Summary.
+4. **`IND-EP-2B`** — Horizontal date-matrix of high-turnover NSE Episodic Pivot symbols written by `fetch_ep_2b.py`. Row 1 stores `YYYY-MM-DD` dates across columns; rows 2+ list matching tickers vertically under each date, sorted by `Value.Traded` descending.
+5. **`Study-10Per`** — Daily NSE 1-week ±10% movers count (`Date`, `Up 10%+ (1W)`, `Down 10%+ (1W)` in columns `A:C`) and embedded column chart (green Up bars, red Down bars) maintained by `fetch_ind_10_percent.py`.
+6. **`Mobile`** — Mobile-friendly summary and regime dashboard driven by spreadsheet formulas reading from `Data` and `US_Data`:
+   - **Market Stages**: `WASHOUT` (20 EMA < 15%), `THRUST` (Up 4%+ >= 250 IN / 500 US), `BOUNCE` (20 EMA >= 30% & 40 DMA < 40%), `TREND` (40 DMA >= 50%), or `BREAKDOWN`.
+   - **Chop / Regime Quality Detector**: Compares today vs. yesterday (`COUNTA - 1`) to flag Failed Follow-Through (strong Up 4%+ yesterday followed by falling 20 EMA % today), Ping-Pong Reversals, or Sideways Dead-Zones.
+
+---
+
+## Upsert Logic (Preventing Duplicate Entries)
+
+Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same trading day updates today's data in place rather than creating duplicate rows or columns:
+
+- **Row-Based Upsert (`Data` via `fetch_breadth.py`, `US_Data` via `fetch_us_breadth.py`, `Study-10Per` via `fetch_ind_10_percent.py`)**:
+  1. Reads all existing dates in column A (`sheet.col_values(1)`).
+  2. If `today_str` is already present, locates its 1-based row index (`existing_dates.index(today_str) + 1`) and overwrites the row in place (`A{row_num}:J{row_num}` for `Data`/`US_Data`; `A{row_num}:C{row_num}` for `Study-10Per`) via `sheet.update(...)`.
+  3. Otherwise, appends a new row at the bottom via `sheet.append_row(...)`.
+
+- **Column-Based Upsert (`IND-EP-2B` via `fetch_ep_2b.py`)**:
+  1. Reads row 1 (`sheet.row_values(1)`) to inspect existing date headers.
+  2. If `today_str` exists in row 1, targets that exact column (`header_row.index(today_str) + 1`); otherwise selects the next empty column to the right (`len(header_row) + 1`), automatically expanding the sheet with `sheet.add_cols(...)` if `target_col > sheet.col_count`.
+  3. Clears `{col_letter}1:{col_letter}500` with `sheet.batch_clear(...)` to remove any stale symbols from an earlier run on the same day, then writes `[[today_str]] + [[sym] for sym in symbols]` vertically into `{col_letter}1:{end_cell}`.
+
+- **Append Behavior (`Gappers` via `fetch_gappers.py`)**:
+  - `fetch_gappers.py` uses `sheet.append_rows(...)` when `rows_to_add` is non-empty (no same-day deduplication/upsert).
+
+---
+
+## GitHub Actions Workflows
+
+| Workflow File | Name | Triggers | Runs | Required Secrets |
+| :--- | :--- | :--- | :--- | :--- |
+| `.github/workflows/morning_gappers.yml` | Morning India Pre-Market Gappers | `cron: '48 3 * * 1-5'` (03:48 UTC / 09:18 IST, Mon–Fri), `workflow_dispatch` | `fetch_gappers.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
+| `.github/workflows/daily_run.yml` | Daily TradingView Breadth Logger | `cron: '15 10 * * 1-5'` (10:15 UTC / 15:45 IST, Mon–Fri)<br>`cron: '15 21 * * 1-5'` (21:15 UTC / 16:15 EST / 17:15 EDT, Mon–Fri)<br>`workflow_dispatch` | **10:15 UTC or manual:** `fetch_breadth.py`, `fetch_ep_2b.py`, `fetch_ind_10_percent.py`<br>**21:15 UTC or manual:** `fetch_us_breadth.py` | `GSHEET_ID`, `GCP_CREDENTIALS` |
+| `.github/workflows/update_docs.yml` | Auto-Update GitHub Pages Documentation | `push` to `main` modifying `*.py`, `.github/workflows/*.yml`, or `generate_docs.py`; `workflow_dispatch` | `generate_docs.py` -> deploys `docs/` to GitHub Pages | GitHub Pages permissions (`pages: write`, `id-token: write`) |
+
+---
+
+## Documentation Sync Rule (`generate_docs.py`)
+
+**Always keep `generate_docs.py` in sync whenever filters, models, scripts, or schedules change.**
+
+`update_docs.yml` automatically regenerates `docs/index.html` on pushes to `main` by running `generate_docs.py`, which inspects the codebase with specific regex and positional assumptions:
+- **Filter extraction (`extract_number`)** matches `"left": "<field_name>"` followed by `"right": <number>` in `fetch_breadth.py`, `fetch_us_breadth.py`, `fetch_gappers.py`, `fetch_ep_2b.py`, and `fetch_ind_10_percent.py`. If you rename filter fields, change filter structure, or add new scanner criteria, `generate_docs.py` will fall back to stale defaults or omit the new filter unless updated.
+- **Model extraction (`extract_model`)** searches `fetch_gappers.py` for `model = "..."`.
+- **Cron extraction (`extract_crons`)** indexes `morning_crons[0]`, `daily_crons[0]`, and `daily_crons[1]` in order, while the **Local Market Time** labels (e.g., `09:15 IST`, `15:45 IST`, `16:15 EST`), script descriptions, and `Mobile` tab regime rules are hardcoded in the HTML template inside `generate_docs.py`.
+
+Whenever you modify scanner filters, add/rename scripts or tabs, or adjust workflow cron expressions, update `generate_docs.py` in the same commit so the generated GitHub Pages documentation never drifts from production behavior.

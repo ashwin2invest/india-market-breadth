@@ -38,6 +38,7 @@ india_code = read_file("fetch_breadth.py")
 us_code = read_file("fetch_us_breadth.py")
 gappers_code = read_file("fetch_gappers.py")
 ep_code = read_file("fetch_ep_2b.py")
+ind10_code = read_file("fetch_ind_10_percent.py")
 daily_yml = read_file(".github/workflows/daily_run.yml")
 gappers_yml = read_file(".github/workflows/morning_gappers.yml")
 
@@ -58,6 +59,10 @@ ep_price = extract_number(ep_code, "close", "10")
 ep_mcap = extract_number(ep_code, "market_cap_basic", "5,000,000,000")
 ep_open_chg = extract_number(ep_code, "change_from_open", "2.5")
 ep_val = extract_number(ep_code, "Value.Traded", "2,000,000,000")
+
+ind10_price = extract_number(ind10_code, "close", "10")
+ind10_vol_1w = extract_number(ind10_code, "volume|1W", "100,000")
+ind10_perf_w = extract_number(ind10_code, "Perf.W", "10")
 
 daily_crons = extract_crons(daily_yml)
 morning_crons = extract_crons(gappers_yml)
@@ -101,6 +106,7 @@ html = f"""<!DOCTYPE html>
         <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '45 3 * * 1-5'}</code></td><td><strong>09:15 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>Gappers</code> tab</td></tr>
         <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>Data</code> tab</td></tr>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols horizontally by date into <code>IND-EP-2B</code> tab</td></tr>
+        <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; column chart to <code>Study-10Per</code> tab</td></tr>
         <tr><td><strong>US Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NYSE/NASDAQ breadth metrics to <code>US_Data</code> tab</td></tr>
         <tr><td><strong>Missing-Entry Watchdog</strong></td><td>Google Apps Script</td><td>Daily Timer</td><td><strong>16:30 IST</strong> (Mon&ndash;Fri)</td><td>Emails alert if today's <code>Data</code> row is missing (skips weekends)</td></tr>
       </tbody>
@@ -145,7 +151,18 @@ html = f"""<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>5. Mobile Dashboard &amp; Regime Rules (<code>Mobile</code> Tab)</h2>
+    <h2>5. Weekly 10% Movers Scanner (<code>Study-10Per</code> Tab)</h2>
+    <p>Executed at India market close by <code>fetch_ind_10_percent.py</code>, upserting today&rsquo;s IST counts into <code>Study-10Per</code> and maintaining a column chart (green for Up 10%+, red for Down 10%+).</p>
+    <ul>
+      <li><strong>Exchange:</strong> <code>NSE</code></li>
+      <li><strong>Minimum Price:</strong> <code>&gt; {ind10_price} INR</code></li>
+      <li><strong>Minimum Weekly Volume (<code>Vol, 1W</code>):</strong> <code>&gt; {ind10_vol_1w}</code> shares</li>
+      <li><strong>Weekly Performance (<code>Perf, 1W</code>):</strong> <code>&gt; {ind10_perf_w}%</code> (Up) and <code>&lt; -{ind10_perf_w}%</code> (Down)</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>6. Mobile Dashboard &amp; Regime Rules (<code>Mobile</code> Tab)</h2>
     <ul>
       <li><strong>Market Stages:</strong> <code>WASHOUT</code> (20 EMA &lt; 15%), <code>THRUST</code> (Up 4%+ &ge; 250 IN / 500 US), <code>BOUNCE</code> (20 EMA &ge; 30% &amp; 40 DMA &lt; 40%), <code>TREND</code> (40 DMA &ge; 50%), or <code>BREAKDOWN</code>.</li>
       <li><strong>Chop / Regime Quality Detector:</strong> Compares today vs. yesterday (<code>COUNTA - 1</code>) to flag <strong>Failed Follow-Through</strong> (strong Up 4%+ yesterday followed by falling 20 EMA % today), <strong>Ping-Pong Reversals</strong>, or <strong>Sideways Dead-Zones</strong>.</li>
