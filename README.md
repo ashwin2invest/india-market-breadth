@@ -31,7 +31,7 @@ Push to main (*.py / workflows) ──▶ update_docs.yml ──▶ generate_doc
 | `fetch_us_breadth.py` | `US_Data` | TradingView America (`NYSE`, `NASDAQ`)<br>`close > 5` USD, `market_cap_basic > 300,000,000` USD, `Value.Traded > 10,000,000` USD | Computes the same 9 daily US breadth counts and upserts today's US Eastern (`UTC-5`) row in columns `A:J`. |
 | `fetch_gappers.py` | `Gappers` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 15` INR, `gap > 2.2%`, `volume > 1,000,000` shares (top 15 by volume) | Scans morning NSE gappers, queries `gemini-3.5-flash-lite` with Google Search grounding (`temperature=0.3`, 5s delay between stocks) for a 45–65 word catalyst summary, and appends rows with IST date. |
 | `fetch_ep_2b.py` | `IND-EP-2B` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 10` INR, `market_cap_basic > 5,000,000,000` INR, `change_from_open > 2.5%`, `Value.Traded > 1,500,000,000` INR (top 100 by `Value.Traded`) | Scans end-of-day Episodic Pivot candidates and upserts today's IST date header + vertical list of matching symbols into a single column. |
-| `fetch_ind_10_percent.py` | `Study-10Per` | TradingView India (`NSE`)<br>`close > 10` INR, `volume\|1W > 100,000`, `Perf.W > 10` (Up) / `Perf.W < -10` (Down) | Counts NSE stocks up/down >10% over 1W, upserts today's IST row in `A:C`, and ensures a column chart (green Up bars, red Down bars) exists on the sheet. |
+| `fetch_ind_10_percent.py` | `Study-10Per` | TradingView India (`NSE`)<br>`close > 10` INR, `volume\|1W > 100,000`, `Perf.W > 10` (Up) / `Perf.W < -10` (Down) | Counts NSE stocks up/down >10% over 1W, upserts today's IST row in `A:D` (positive counts in `B:C`, `=-C` helper in `D`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
 | `generate_docs.py` | `docs/index.html` (GitHub Pages) | Parses `fetch_*.py` and `.github/workflows/*.yml` | Extracts filter thresholds, AI model name, and cron expressions via regex and generates a static HTML dashboard at `docs/index.html`. |
 
 ### Breadth Metrics Logged (`fetch_breadth.py` & `fetch_us_breadth.py`)
@@ -57,7 +57,7 @@ The target spreadsheet (`GSHEET_ID`) contains six tabs:
 2. **`US_Data`** — Daily end-of-day NYSE/NASDAQ market breadth time series (columns `A:J`), written by `fetch_us_breadth.py`.
 3. **`Gappers`** — Morning NSE gap-up log written by `fetch_gappers.py` with 7 columns: Date (IST), Symbol, Volume, Change %, Industry, 10-Day Relative Volume, and Gemini AI Catalyst Summary.
 4. **`IND-EP-2B`** — Horizontal date-matrix of high-turnover NSE Episodic Pivot symbols written by `fetch_ep_2b.py`. Row 1 stores `YYYY-MM-DD` dates across columns; rows 2+ list matching tickers vertically under each date, sorted by `Value.Traded` descending.
-5. **`Study-10Per`** — Daily NSE 1-week ±10% movers count (`Date`, `Up 10%+ (1W)`, `Down 10%+ (1W)` in columns `A:C`) and embedded column chart (green Up bars, red Down bars) maintained by `fetch_ind_10_percent.py`.
+5. **`Study-10Per`** — Daily NSE 1-week ±10% movers count (`Date`, `Up 10%+ (1W)`, `Down 10%+ (1W)` in `A:C`, plus `=-C` helper in `D`) and embedded diverging stacked column chart (green Up bars above 0, red Down bars below 0) maintained by `fetch_ind_10_percent.py`.
 6. **`Mobile`** — Mobile-friendly summary and regime dashboard driven by spreadsheet formulas reading from `Data` and `US_Data`:
    - **Market Stages**: `WASHOUT` (20 EMA < 15%), `THRUST` (Up 4%+ >= 250 IN / 500 US), `BOUNCE` (20 EMA >= 30% & 40 DMA < 40%), `TREND` (40 DMA >= 50%), or `BREAKDOWN`.
    - **Chop / Regime Quality Detector**: Compares today vs. yesterday (`COUNTA - 1`) to flag Failed Follow-Through (strong Up 4%+ yesterday followed by falling 20 EMA % today), Ping-Pong Reversals, or Sideways Dead-Zones.
@@ -70,7 +70,7 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
 
 - **Row-Based Upsert (`Data` via `fetch_breadth.py`, `US_Data` via `fetch_us_breadth.py`, `Study-10Per` via `fetch_ind_10_percent.py`)**:
   1. Reads all existing dates in column A (`sheet.col_values(1)`).
-  2. If `today_str` is already present, locates its 1-based row index (`existing_dates.index(today_str) + 1`) and overwrites the row in place (`A{row_num}:J{row_num}` for `Data`/`US_Data`; `A{row_num}:C{row_num}` for `Study-10Per`) via `sheet.update(...)`.
+  2. If `today_str` is already present, locates its 1-based row index (`existing_dates.index(today_str) + 1`) and overwrites the row in place (`A{row_num}:J{row_num}` for `Data`/`US_Data`; `A{row_num}:D{row_num}` for `Study-10Per`) via `sheet.update(...)`.
   3. Otherwise, appends a new row at the bottom via `sheet.append_row(...)`.
 
 - **Column-Based Upsert (`IND-EP-2B` via `fetch_ep_2b.py`)**:

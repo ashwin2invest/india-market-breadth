@@ -106,7 +106,7 @@ html = f"""<!DOCTYPE html>
         <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '45 3 * * 1-5'}</code></td><td><strong>09:15 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>Gappers</code> tab</td></tr>
         <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>Data</code> tab</td></tr>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols horizontally by date into <code>IND-EP-2B</code> tab</td></tr>
-        <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; column chart to <code>Study-10Per</code> tab</td></tr>
+        <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>Study-10Per</code> tab</td></tr>
         <tr><td><strong>US Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NYSE/NASDAQ breadth metrics to <code>US_Data</code> tab</td></tr>
         <tr><td><strong>Missing-Entry Watchdog</strong></td><td>Google Apps Script</td><td>Daily Timer</td><td><strong>16:30 IST</strong> (Mon&ndash;Fri)</td><td>Emails alert if today's <code>Data</code> row is missing (skips weekends)</td></tr>
       </tbody>
@@ -152,7 +152,7 @@ html = f"""<!DOCTYPE html>
 
   <div class="card">
     <h2>5. Weekly 10% Movers Scanner (<code>Study-10Per</code> Tab)</h2>
-    <p>Executed at India market close by <code>fetch_ind_10_percent.py</code>, upserting today&rsquo;s IST counts into <code>Study-10Per</code> and maintaining a column chart (green for Up 10%+, red for Down 10%+).</p>
+    <p>Executed at India market close by <code>fetch_ind_10_percent.py</code>, upserting today&rsquo;s IST counts into <code>Study-10Per</code> (<code>A:D</code>, with <code>D</code> holding <code>=-C</code>) and maintaining a diverging stacked column chart (green Up 10%+ above 0, red Down 10%+ below 0).</p>
     <ul>
       <li><strong>Exchange:</strong> <code>NSE</code></li>
       <li><strong>Minimum Price:</strong> <code>&gt; {ind10_price} INR</code></li>
