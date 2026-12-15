@@ -8,7 +8,7 @@ import requests
 
 TAB_NAME = "IND-EP-2B"
 MAX_DATA_ROWS = 101  # Row 1 header + up to 100 symbols (rows 2..101)
-SUMMARY_HEADER_ROW = 200  # 1-based row for weekly pie-chart helper tables
+SUMMARY_HEADER_ROW = 250  # 1-based row for weekly bar-chart helper tables
 RETENTION_WEEKS = 5
 
 # 5 soft light pastel fills rotated deterministically by week index
@@ -212,8 +212,8 @@ def upsert_today_columns(spreadsheet, sheet, blocks, today_str, parsed_items):
   # Ensure sheet has enough columns and rows
   if target_col + 2 > sheet.col_count:
     sheet.add_cols(target_col + 2 - sheet.col_count + 4)
-  if sheet.row_count < 300:
-    sheet.add_rows(300 - sheet.row_count)
+  if sheet.row_count < 350:
+    sheet.add_rows(350 - sheet.row_count)
 
   c1 = col_letter(target_col)
   c2 = col_letter(target_col + 1)
@@ -232,8 +232,8 @@ def upsert_today_columns(spreadsheet, sheet, blocks, today_str, parsed_items):
   )
 
 
-def apply_weekly_colors_and_pie_charts(spreadsheet, sheet):
-  """Highlight each week with a light color and build a weekly Industry pie chart."""
+def apply_weekly_colors_and_bar_charts(spreadsheet, sheet):
+  """Highlight each week with a light color and build a horizontal Industry bar chart."""
   all_values = sheet.get_all_values()
   blocks = parse_existing_blocks(all_values)
   if not blocks:
@@ -351,8 +351,8 @@ def apply_weekly_colors_and_pie_charts(spreadsheet, sheet):
     sorted_counts = sorted(
         industry_counts.items(), key=lambda x: (-x[1], x[0].lower())
     )
-    summary_rows = [[f"Week {wk[0]}-W{wk[1]:02d} Industry", "Count"]] + [
-        [f"{ind} ({cnt})", cnt] for ind, cnt in sorted_counts
+    summary_rows = [[f"Week {wk[0]}-W{wk[1]:02d} Industry", "Occurrences"]] + [
+        [ind, cnt] for ind, cnt in sorted_counts
     ]
 
     # Ensure summary block has 2 columns (if a week only had 1 day, wk_end_col >= wk_start_col + 2)
@@ -367,50 +367,78 @@ def apply_weekly_colors_and_pie_charts(spreadsheet, sheet):
         "values": summary_rows,
     })
 
-    # Position pie chart cleanly beneath this week without overlapping neighbor charts
+    # Position horizontal bar chart cleanly beneath this week without overlapping neighbors
     wk_span_cols = wk_end_col - wk_start_col
-    chart_width_px = max(380, min(680, wk_span_cols * 95))
+    chart_width_px = max(420, min(720, wk_span_cols * 95))
+    chart_height_px = max(360, min(680, len(sorted_counts) * 24 + 90))
     chart_cols_approx = chart_width_px / 100.0
     if wk_start_col < prev_chart_end_col_approx and wk_start_col > 0:
-      current_chart_row += 19
+      current_chart_row += int(chart_height_px / 21) + 2
     else:
       current_chart_row = chart_anchor_row
     prev_chart_end_col_approx = wk_start_col + chart_cols_approx
 
-    data_start_0idx = SUMMARY_HEADER_ROW  # Skip header row (0-based = header_1based)
-    data_end_0idx = SUMMARY_HEADER_ROW + len(sorted_counts)
+    range_start_0idx = SUMMARY_HEADER_ROW - 1
+    range_end_0idx = SUMMARY_HEADER_ROW + len(sorted_counts)
 
     batch_requests.append({
         "addChart": {
             "chart": {
                 "spec": {
-                    "title": f"Week {wk[0]}-W{wk[1]:02d} Industry Breakdown",
+                    "title": f"Week {wk[0]}-W{wk[1]:02d} Industry Occurrences",
                     "hiddenDimensionStrategy": "SHOW_ALL",
                     "backgroundColor": fill_color,
-                    "pieChart": {
-                        "legendPosition": "LABELED_LEGEND",
-                        "domain": {
-                            "sourceRange": {
-                                "sources": [{
-                                    "sheetId": sheet.id,
-                                    "startRowIndex": data_start_0idx,
-                                    "endRowIndex": data_end_0idx,
-                                    "startColumnIndex": wk_start_col,
-                                    "endColumnIndex": wk_start_col + 1,
-                                }]
-                            }
-                        },
-                        "series": {
-                            "sourceRange": {
-                                "sources": [{
-                                    "sheetId": sheet.id,
-                                    "startRowIndex": data_start_0idx,
-                                    "endRowIndex": data_end_0idx,
-                                    "startColumnIndex": wk_start_col + 1,
-                                    "endColumnIndex": wk_start_col + 2,
-                                }]
-                            }
-                        },
+                    "basicChart": {
+                        "chartType": "BAR",
+                        "legendPosition": "NO_LEGEND",
+                        "headerCount": 1,
+                        "axis": [
+                            {
+                                "position": "LEFT_AXIS",
+                                "title": "Industry",
+                            },
+                            {
+                                "position": "BOTTOM_AXIS",
+                                "title": "Occurrences",
+                            },
+                        ],
+                        "domains": [{
+                            "domain": {
+                                "sourceRange": {
+                                    "sources": [{
+                                        "sheetId": sheet.id,
+                                        "startRowIndex": range_start_0idx,
+                                        "endRowIndex": range_end_0idx,
+                                        "startColumnIndex": wk_start_col,
+                                        "endColumnIndex": wk_start_col + 1,
+                                    }]
+                                }
+                            },
+                            "reversed": False,
+                        }],
+                        "series": [{
+                            "series": {
+                                "sourceRange": {
+                                    "sources": [{
+                                        "sheetId": sheet.id,
+                                        "startRowIndex": range_start_0idx,
+                                        "endRowIndex": range_end_0idx,
+                                        "startColumnIndex": wk_start_col + 1,
+                                        "endColumnIndex": wk_start_col + 2,
+                                    }]
+                                }
+                            },
+                            "targetAxis": "BOTTOM_AXIS",
+                            "color": {
+                                "red": 0.145,
+                                "green": 0.388,
+                                "blue": 0.922,
+                            },
+                            "dataLabel": {
+                                "type": "DATA",
+                                "placement": "OUTSIDE_END",
+                            },
+                        }],
                     },
                 },
                 "position": {
@@ -421,7 +449,7 @@ def apply_weekly_colors_and_pie_charts(spreadsheet, sheet):
                             "columnIndex": wk_start_col,
                         },
                         "widthPixels": chart_width_px,
-                        "heightPixels": 360,
+                        "heightPixels": chart_height_px,
                     }
                 },
             }
@@ -432,7 +460,7 @@ def apply_weekly_colors_and_pie_charts(spreadsheet, sheet):
     sheet.batch_update(summary_updates, value_input_option="USER_ENTERED")
   if batch_requests:
     spreadsheet.batch_update({"requests": batch_requests})
-  print(f"Applied weekly highlights and {len(summary_updates)} pie chart(s) in {TAB_NAME}.")
+  print(f"Applied weekly highlights and {len(summary_updates)} bar chart(s) in {TAB_NAME}.")
 
 
 def main():
@@ -454,7 +482,7 @@ def main():
     blocks = parse_existing_blocks(all_values)
 
   upsert_today_columns(spreadsheet, sheet, blocks, today_str, parsed_items)
-  apply_weekly_colors_and_pie_charts(spreadsheet, sheet)
+  apply_weekly_colors_and_bar_charts(spreadsheet, sheet)
 
 
 if __name__ == "__main__":

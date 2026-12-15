@@ -152,7 +152,7 @@ html = f"""<!DOCTYPE html>
 
   <div class="card">
     <h2>4. End-of-Day Episodic Pivot Scanner (<code>IND-EP-2B</code> Tab)</h2>
-    <p>Executed at India market close by <code>fetch_ep_2b.py</code>, writing each trading date into two adjacent columns (<code>Symbol</code> | <code>Industry</code>, with the date in Row 1 of the Symbol column), grouped &amp; sorted alphabetically by <code>Industry</code> (then <code>Symbol</code>). Retains the latest 5 ISO weeks, highlights each week with a distinct light pastel color, and renders a labeled weekly Industry occurrence pie chart (<code>Industry (count)</code>) underneath each week.</p>
+    <p>Executed at India market close by <code>fetch_ep_2b.py</code>, writing each trading date into two adjacent columns (<code>Symbol</code> | <code>Industry</code>, with the date in Row 1 of the Symbol column), grouped &amp; sorted alphabetically by <code>Industry</code> (then <code>Symbol</code>). Retains the latest 5 ISO weeks, highlights each week with a distinct light pastel color, and renders a horizontal bar chart of Industry occurrences (ordered highest to lowest, with counts labeled on each bar) underneath each week.</p>
     <ul>
       <li><strong>Exchange &amp; Asset Type:</strong> <code>NSE</code> (<code>stock</code> only &mdash; ETFs excluded)</li>
       <li><strong>Minimum Price:</strong> <code>&gt; {ep_price} INR</code></li>
