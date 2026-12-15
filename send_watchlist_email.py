@@ -21,9 +21,10 @@ def extract_ind_ep_2b_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
 
   seen = set()
   symbols = []
-  # Iterate newest column to oldest so latest high-turnover picks appear first
+  # Iterate newest column to oldest so latest high-turnover picks appear first;
+  # bound to rows 2..102 to ignore weekly summary tables placed further down.
   for col_idx in reversed(latest_cols):
-    for row in rows[1:]:
+    for row in rows[1:102]:
       if col_idx < len(row):
         sym = row[col_idx].strip()
         if sym and sym not in seen:
