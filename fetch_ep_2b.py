@@ -11,7 +11,7 @@ gc = gspread.service_account_from_dict(creds_dict)
 sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("IND-EP-2B")
 
 # 2. Query TradingView India Scanner
-# Filters: NSE, Stocks only, Price > 10 INR, Mkt cap > 5B INR, Chg from open > 2.5%, Price * vol > 2B INR
+# Filters: NSE, Stocks only, Price > 10 INR, Mkt cap > 5B INR, Chg from open > 2.5%, Price * vol > 700M INR
 TV_URL = "https://scanner.tradingview.com/india/scan"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
@@ -22,7 +22,7 @@ payload = {
         {"left": "close", "operation": "greater", "right": 10},
         {"left": "market_cap_basic", "operation": "greater", "right": 5_000_000_000},
         {"left": "change_from_open", "operation": "greater", "right": 2.5},
-        {"left": "Value.Traded", "operation": "greater", "right": 1_500_000_000},
+        {"left": "Value.Traded", "operation": "greater", "right": 700_000_000},
     ],
     "options": {"lang": "en"},
     "symbols": {"query": {"types": ["stock"]}, "tickers": []},

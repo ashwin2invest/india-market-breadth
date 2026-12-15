@@ -61,7 +61,7 @@ ai_model = extract_model(gappers_code)
 ep_price = extract_number(ep_code, "close", "10")
 ep_mcap = extract_number(ep_code, "market_cap_basic", "5,000,000,000")
 ep_open_chg = extract_number(ep_code, "change_from_open", "2.5")
-ep_val = extract_number(ep_code, "Value.Traded", "2,000,000,000")
+ep_val = extract_number(ep_code, "Value.Traded", "700,000,000")
 
 ind10_price = extract_number(ind10_code, "close", "10")
 ind10_vol_1w = extract_number(ind10_code, "volume|1W", "100,000")
