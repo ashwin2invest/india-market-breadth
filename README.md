@@ -8,7 +8,7 @@ Automated pipeline that queries TradingView's stock scanner APIs, enriches morni
 
 ```text
 TradingView Scanner API (India & US)
-   ├── 09:18 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [Gappers]
+   ├── 14:00 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [Gappers]
    ├── 15:00 IST (Mon–Fri) ──▶ send_watchlist_email.py            ──▶ Email (IND-EP-2B & Gappers last 5)
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_breadth.py                   ──▶ Google Sheet: [Data]
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_ep_2b.py                     ──▶ Google Sheet: [IND-EP-2B]
@@ -93,7 +93,7 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
 
 | Workflow File | Name | Triggers | Runs | Required Secrets |
 | :--- | :--- | :--- | :--- | :--- |
-| `.github/workflows/morning_gappers.yml` | Morning India Pre-Market Gappers | `cron: '48 3 * * 1-5'` (03:48 UTC / 09:18 IST, Mon–Fri), `workflow_dispatch` | `fetch_gappers.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
+| `.github/workflows/morning_gappers.yml` | Morning India Pre-Market Gappers | `cron: '30 8 * * 1-5'` (08:30 UTC / 14:00 IST, Mon–Fri), `workflow_dispatch` | `fetch_gappers.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
 | `.github/workflows/watchlist_email.yml` | Daily TradingView Watchlist Email | `cron: '30 9 * * 1-5'` (09:30 UTC / 15:00 IST, Mon–Fri), `workflow_dispatch` | `send_watchlist_email.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` |
 | `.github/workflows/daily_run.yml` | Daily TradingView Breadth Logger | `cron: '15 10 * * 1-5'` (10:15 UTC / 15:45 IST, Mon–Fri)<br>`cron: '15 21 * * 1-5'` (21:15 UTC / 16:15 EST / 17:15 EDT, Mon–Fri)<br>`workflow_dispatch` | **10:15 UTC or manual:** `fetch_breadth.py`, `fetch_ep_2b.py`, `fetch_ind_10_percent.py`<br>**21:15 UTC or manual:** `fetch_us_breadth.py`, `fetch_us_20_percent.py` | `GSHEET_ID`, `GCP_CREDENTIALS` |
 | `.github/workflows/update_docs.yml` | Auto-Update GitHub Pages Documentation | `push` to `main` modifying `*.py`, `.github/workflows/*.yml`, or `generate_docs.py`; `workflow_dispatch` | `generate_docs.py` -> deploys `docs/` to GitHub Pages | GitHub Pages permissions (`pages: write`, `id-token: write`) |
