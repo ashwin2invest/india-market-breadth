@@ -44,6 +44,8 @@ daily_yml = read_file(".github/workflows/daily_run.yml")
 gappers_yml = read_file(".github/workflows/morning_gappers.yml")
 watchlist_yml = read_file(".github/workflows/watchlist_email.yml")
 watchlist_code = read_file("send_watchlist_email.py")
+mom_yml = read_file(".github/workflows/ind_mom_bursts.yml")
+mom_code = read_file("fetch_IND_MOM_bursts.py")
 
 in_price = extract_number(india_code, "close", "10")
 in_mcap = extract_number(india_code, "market_cap_basic", "5,000,000,000")
@@ -71,9 +73,17 @@ us20_price = extract_number(us20_code, "close", "3")
 us20_vol_1w = extract_number(us20_code, "volume|1W", "100,000")
 us20_perf_w = extract_number(us20_code, "Perf.W", "20")
 
+mom_price = extract_number(mom_code, "close", "15")
+mom_mcap = extract_number(mom_code, "market_cap_basic", "20,000,000,000")
+mom_val_1m = extract_number(mom_code, "Value.Traded|1M", "100,000,000")
+mom_avg_vol = extract_number(mom_code, "average_volume_30d_calc", "100,000")
+mom_perf_min = extract_number(mom_code, "Perf.W", "10")
+mom_ai_model = extract_model(mom_code)
+
 daily_crons = extract_crons(daily_yml)
 morning_crons = extract_crons(gappers_yml)
 watchlist_crons = extract_crons(watchlist_yml)
+mom_crons = extract_crons(mom_yml)
 lookback_match = re.search(r"LOOKBACK_COUNT\s*=\s*(\d+)", watchlist_code)
 watchlist_lookback = lookback_match.group(1) if lookback_match else "5"
 
@@ -115,6 +125,7 @@ html = f"""<!DOCTYPE html>
       <tbody>
         <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '30 8 * * 1-5'}</code></td><td><strong>14:00 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>Gappers</code> tab</td></tr>
         <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code> &amp; <code>Gappers</code></td></tr>
+        <tr><td><strong>Fetch IND MOM Bursts 10-20 Per</strong></td><td><code>ind_mom_bursts.yml</code></td><td><code>{mom_crons[0] if mom_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 10&ndash;20% 1W momentum bursts &amp; AI catalysts to <code>IND-MOM-Bursts</code> tab</td></tr>
         <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>Data</code> tab</td></tr>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols horizontally by date into <code>IND-EP-2B</code> tab</td></tr>
         <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>Study-10Per</code> tab</td></tr>
@@ -189,6 +200,19 @@ html = f"""<!DOCTYPE html>
     <ul>
       <li><strong><code>IND-EP-2B</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> non-empty date columns (newest column first).</li>
       <li><strong><code>Gappers</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> unique dates in Column A (reading tickers from Column B).</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>8. NSE Momentum Bursts Scanner (<code>IND-MOM-Bursts</code> Tab)</h2>
+    <p>Runs at 15:00 IST (Mon&ndash;Fri) via <code>fetch_IND_MOM_bursts.py</code>, writing 3 columns per date (Row 1 = <code>DD/MM/YYYY</code>, Row 2 = <code>Symbol | Industry | Catalyst</code>). Retains 2 full weeks and prunes Week 1 after Week 3&rsquo;s Friday entry.</p>
+    <ul>
+      <li><strong>Exchange:</strong> <code>NSE</code></li>
+      <li><strong>Minimum Price:</strong> <code>&gt; {mom_price} INR</code></li>
+      <li><strong>Minimum Market Cap:</strong> <code>&ge; {mom_mcap} INR</code></li>
+      <li><strong>1M Value Traded (<code>Price &times; Vol, 1M</code>):</strong> <code>&gt; {mom_val_1m} INR</code></li>
+      <li><strong>30D Average Volume:</strong> <code>&gt; {mom_avg_vol}</code> shares</li>
+      <li><strong>Weekly Performance (<code>Perf, 1W</code>):</strong> <code>&gt; {mom_perf_min}%</code> and <code>&lt; 20%</code></li>
+      <li><strong>AI Research Model:</strong> <code>{mom_ai_model}</code> with Google Search Grounding (&lt; 100-word summary)</li>
     </ul>
   </div>
 </body>

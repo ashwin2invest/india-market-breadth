@@ -1,0 +1,24 @@
+name: Fetch IND MOM Bursts 10-20 Per
+
+on:
+  schedule:
+    # 09:30 UTC = 15:00 IST / 3:00 PM IST (Monday - Friday)
+    - cron: '30 9 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  fetch-mom-bursts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install libraries
+        run: pip install requests gspread google-genai
+      - name: Scan Momentum Bursts and Research Catalysts
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python fetch_IND_MOM_bursts.py
