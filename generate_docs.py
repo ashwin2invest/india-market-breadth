@@ -124,7 +124,7 @@ html = f"""<!DOCTYPE html>
       </thead>
       <tbody>
         <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '30 8 * * 1-5'}</code></td><td><strong>14:00 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>Gappers</code> tab</td></tr>
-        <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code> &amp; <code>Gappers</code></td></tr>
+        <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code>, <code>Gappers</code> &amp; <code>IND-MOM-Bursts</code></td></tr>
         <tr><td><strong>Fetch IND MOM Bursts 10-20 Per</strong></td><td><code>ind_mom_bursts.yml</code></td><td><code>{mom_crons[0] if mom_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 10&ndash;20% 1W momentum bursts &amp; AI catalysts to <code>IND-MOM-Bursts</code> tab</td></tr>
         <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>Data</code> tab</td></tr>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols horizontally by date into <code>IND-EP-2B</code> tab</td></tr>
@@ -200,6 +200,7 @@ html = f"""<!DOCTYPE html>
     <ul>
       <li><strong><code>IND-EP-2B</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> non-empty date columns (newest column first).</li>
       <li><strong><code>Gappers</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> unique dates in Column A (reading tickers from Column B).</li>
+      <li><strong><code>IND-MOM-Bursts</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> <code>DD/MM/YYYY</code> date columns (newest column first).</li>
     </ul>
   </div>
   <div class="card">

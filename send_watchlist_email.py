@@ -10,33 +10,65 @@ RECIPIENT_EMAIL = "ashwin2invest@gmail.com"
 LOOKBACK_COUNT = 5
 
 
-def extract_ind_ep_2b_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
-  """Extract unique symbols from the latest N non-empty date columns in IND-EP-2B."""
-  rows = spreadsheet.worksheet("IND-EP-2B").get_all_values()
+def extract_column_tab_symbols(
+    spreadsheet,
+    tab_name,
+    date_pattern,
+    data_start_row,
+    data_end_row,
+    num_cols=LOOKBACK_COUNT,
+):
+  """Extract unique symbols from the latest N date-headed columns of a tab."""
+  try:
+    rows = spreadsheet.worksheet(tab_name).get_all_values()
+  except getattr(gspread, "WorksheetNotFound", Exception):
+    return []
   if not rows:
     return []
 
   header = rows[0]
-  # Match YYYY-MM-DD headers only (ignores adjacent Run Time headers in Row 1)
-  non_empty_cols = [
+  date_cols = [
       idx
       for idx, val in enumerate(header)
-      if re.fullmatch(r"\d{4}-\d{2}-\d{2}", val.strip())
+      if re.fullmatch(date_pattern, val.strip())
   ]
-  latest_cols = non_empty_cols[-num_cols:]
+  latest_cols = date_cols[-num_cols:]
 
   seen = set()
   symbols = []
-  # Iterate newest column to oldest so latest high-turnover picks appear first;
-  # bound to rows 2..102 to ignore weekly summary tables placed further down.
+  # Iterate newest column to oldest so latest picks appear first
   for col_idx in reversed(latest_cols):
-    for row in rows[1:102]:
+    for row in rows[data_start_row:data_end_row]:
       if col_idx < len(row):
         sym = row[col_idx].strip()
         if sym and sym not in seen:
           seen.add(sym)
           symbols.append(sym)
   return symbols
+
+
+def extract_ind_ep_2b_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
+  """Extract unique symbols from the latest N date columns in IND-EP-2B."""
+  return extract_column_tab_symbols(
+      spreadsheet,
+      tab_name="IND-EP-2B",
+      date_pattern=r"\d{4}-\d{2}-\d{2}",
+      data_start_row=1,
+      data_end_row=102,
+      num_cols=num_cols,
+  )
+
+
+def extract_ind_mom_bursts_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
+  """Extract unique symbols from the latest N date columns in IND-MOM-Bursts."""
+  return extract_column_tab_symbols(
+      spreadsheet,
+      tab_name="IND-MOM-Bursts",
+      date_pattern=r"\d{2}/\d{2}/\d{4}",
+      data_start_row=2,
+      data_end_row=53,
+      num_cols=num_cols,
+  )
 
 
 def extract_gappers_symbols(spreadsheet, num_dates=LOOKBACK_COUNT):
@@ -72,11 +104,16 @@ def extract_gappers_symbols(spreadsheet, num_dates=LOOKBACK_COUNT):
   return symbols
 
 
-def format_email_body(ep_symbols, gapper_symbols):
+def format_email_body(ep_symbols, gapper_symbols, mom_bursts_symbols=None):
   """Format comma-separated symbol lists under tab headings."""
   ep_line = ", ".join(ep_symbols) if ep_symbols else "None"
   gapper_line = ", ".join(gapper_symbols) if gapper_symbols else "None"
-  return f"IND-EP-2B\n{ep_line}\n\nGappers\n{gapper_line}\n"
+  mom_line = ", ".join(mom_bursts_symbols) if mom_bursts_symbols else "None"
+  return (
+      f"IND-EP-2B\n{ep_line}\n\n"
+      f"Gappers\n{gapper_line}\n\n"
+      f"IND-MOM-Bursts\n{mom_line}\n"
+  )
 
 
 def send_email(subject, body):
@@ -117,16 +154,21 @@ def main():
 
   ep_symbols = extract_ind_ep_2b_symbols(spreadsheet)
   gapper_symbols = extract_gappers_symbols(spreadsheet)
+  mom_symbols = extract_ind_mom_bursts_symbols(spreadsheet)
 
   ist = timezone(timedelta(hours=5, minutes=30))
   today_str = datetime.now(ist).strftime("%Y-%m-%d")
 
-  body = format_email_body(ep_symbols, gapper_symbols)
-  subject = f"TradingView Watchlist ({today_str}) - IND-EP-2B & Gappers"
+  body = format_email_body(ep_symbols, gapper_symbols, mom_symbols)
+  subject = (
+      f"TradingView Watchlist ({today_str}) - "
+      "IND-EP-2B, Gappers & IND-MOM-Bursts"
+  )
   send_email(subject, body)
   print(
       f"Sent watchlist email ({len(ep_symbols)} IND-EP-2B, "
-      f"{len(gapper_symbols)} Gappers) for {today_str}."
+      f"{len(gapper_symbols)} Gappers, {len(mom_symbols)} IND-MOM-Bursts) "
+      f"for {today_str}."
   )
 
 

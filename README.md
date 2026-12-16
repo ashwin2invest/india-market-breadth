@@ -10,7 +10,7 @@ Automated pipeline that queries TradingView's stock scanner APIs, enriches morni
 TradingView Scanner API (India & US)
    ├── 14:00 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [Gappers]
    ├── 15:00 IST (Mon–Fri) ──▶ fetch_IND_MOM_bursts.py (+ Gemini) ──▶ Google Sheet: [IND-MOM-Bursts]
-   ├── 15:00 IST (Mon–Fri) ──▶ send_watchlist_email.py            ──▶ Email (IND-EP-2B & Gappers last 5)
+   ├── 15:00 IST (Mon–Fri) ──▶ send_watchlist_email.py            ──▶ Email (IND-EP-2B, Gappers & IND-MOM-Bursts last 5)
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_breadth.py                   ──▶ Google Sheet: [Data]
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_ep_2b.py                     ──▶ Google Sheet: [IND-EP-2B]
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_ind_10_percent.py            ──▶ Google Sheet: [Study-10Per]
@@ -39,7 +39,7 @@ Push to main (*.py / workflows) ──▶ update_docs.yml ──▶ generate_doc
 | `fetch_us_20_percent.py` | `Study-US-20Per` | TradingView America (`NASDAQ`, `NYSE`, `AMEX` [NYSE Arca])<br>`close > 3` USD, `volume\|1W > 100,000`, `Perf.W > 20` (Up) / `Perf.W < -20` (Down) | Counts US stocks up/down >20% over 1W via `weekly_movers_helper.py`, upserts today's US Eastern (`UTC-5`) row in `A:E` (`=-C` helper in `D`, `Run Time` in `E`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
 | `weekly_movers_helper.py` | `Study-10Per`, `Study-US-20Per` | Shared helper module | Implements TradingView count queries, `A:E` row upsert + column `D` formula backfill, and diverging stacked column chart creation/upgrade (`SHOW_ALL`). |
 | `time_utils.py` | All sheet logger tabs | Shared timestamp helper | Formats execution timestamps as `HH:MM:SS IST HH:MM:SS CET` (auto-adjusting `CET`/`CEST` via `Europe/Berlin`). |
-| `send_watchlist_email.py` | Reads `IND-EP-2B`, `Gappers` | Google Sheets (`IND-EP-2B` last 5 columns, `Gappers` last 5 unique dates) | Deduplicates bare tickers under tab headings (`IND-EP-2B` and `Gappers`) as comma-separated lists and emails them via Gmail SMTP (`smtp.gmail.com:465`). |
+| `send_watchlist_email.py` | Reads `IND-EP-2B`, `Gappers`, `IND-MOM-Bursts` | Google Sheets (`IND-EP-2B` & `IND-MOM-Bursts` last 5 date columns, `Gappers` last 5 unique dates) | Deduplicates bare tickers under tab headings (`IND-EP-2B`, `Gappers`, `IND-MOM-Bursts`) as comma-separated lists and emails them via Gmail SMTP (`smtp.gmail.com:465` / `587`). |
 | `generate_docs.py` | `docs/index.html` (GitHub Pages) | Parses `fetch_*.py`, `send_watchlist_email.py`, and `.github/workflows/*.yml` | Extracts filter thresholds, AI model name, and cron expressions via regex and generates a static HTML dashboard at `docs/index.html`. |
 
 ### Breadth Metrics Logged (`fetch_breadth.py` & `fetch_us_breadth.py`)
