@@ -3,7 +3,13 @@ from weekly_movers_helper import run_weekly_movers_study
 
 TV_URL = "https://scanner.tradingview.com/india/scan"
 TAB_NAME = "Study-10Per"
-HEADERS_ROW = ["Date", "Up 10%+ (1W)", "Down 10%+ (1W)", "Down 10%+ (1W)"]
+HEADERS_ROW = [
+    "Date",
+    "Up 10%+ (1W)",
+    "Down 10%+ (1W)",
+    "Down 10%+ (1W)",
+    "Run Time (IST / CET)",
+]
 CHART_TITLE = "NSE Weekly 10% Movers (Up vs Down)"
 
 BASE_FILTERS = [

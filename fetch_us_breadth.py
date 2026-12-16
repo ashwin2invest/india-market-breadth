@@ -3,6 +3,7 @@ import json
 import os
 import gspread
 import requests
+from time_utils import format_run_timestamp
 
 # 1. Connect to Google Sheets (US_Data tab)
 creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
@@ -52,9 +53,18 @@ down_20_1m = get_count([{"left": "Perf.1M", "operation": "less", "right": -20}])
 up_25_3m = get_count([{"left": "Perf.3M", "operation": "greater", "right": 25}])
 down_25_3m = get_count([{"left": "Perf.3M", "operation": "less", "right": -25}])
 
-# 4. Append row with US Eastern Time date (UTC-5 standard; auto-adjusts cleanly for close date)
+# 4. Append/update row with US Eastern Time date and execution timestamp (IST / CET)
 us_eastern = timezone(timedelta(hours=-5))
 today_str = datetime.now(us_eastern).strftime("%Y-%m-%d")
+run_ts = format_run_timestamp()
+
+header_row = sheet.row_values(1)
+if len(header_row) < 11 or not header_row[10].strip():
+  sheet.update(
+      range_name="K1",
+      values=[["Run Time (IST / CET)"]],
+      value_input_option="USER_ENTERED",
+  )
 
 row = [
     today_str,
@@ -67,13 +77,14 @@ row = [
     down_20_1m,
     up_25_3m,
     down_25_3m,
+    run_ts,
 ]
 # Replace existing row for today_str if present; otherwise append a new row
 existing_dates = sheet.col_values(1)
 if today_str in existing_dates:
   row_num = existing_dates.index(today_str) + 1
   sheet.update(
-      range_name=f"A{row_num}:J{row_num}",
+      range_name=f"A{row_num}:K{row_num}",
       values=[row],
       value_input_option="USER_ENTERED",
   )

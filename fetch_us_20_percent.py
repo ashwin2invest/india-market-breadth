@@ -3,7 +3,13 @@ from weekly_movers_helper import run_weekly_movers_study
 
 TV_URL = "https://scanner.tradingview.com/america/scan"
 TAB_NAME = "Study-US-20Per"
-HEADERS_ROW = ["Date", "Up 20%+ (1W)", "Down 20%+ (1W)", "Down 20%+ (1W)"]
+HEADERS_ROW = [
+    "Date",
+    "Up 20%+ (1W)",
+    "Down 20%+ (1W)",
+    "Down 20%+ (1W)",
+    "Run Time (IST / CET)",
+]
 CHART_TITLE = "US Weekly 20% Movers (Up vs Down)"
 
 # TradingView Screener uses "AMEX" for NYSE Arca / NYSE American listings

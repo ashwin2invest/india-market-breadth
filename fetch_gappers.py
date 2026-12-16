@@ -6,6 +6,7 @@ from google import genai
 from google.genai import types
 import gspread
 import requests
+from time_utils import format_run_timestamp
 
 # 1. Connect to Google Sheets (Gappers tab)
 creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
@@ -48,6 +49,7 @@ items = resp.json().get("data", [])
 
 ist = timezone(timedelta(hours=5, minutes=30))
 today_str = datetime.now(ist).strftime("%Y-%m-%d")
+run_ts = format_run_timestamp()
 
 
 def research_catalyst(symbol, company_name, gap_pct):
@@ -86,11 +88,22 @@ for item in items:
 
   catalyst_summary = research_catalyst(symbol, company_name, gap_pct)
   rows_to_add.append(
-      [today_str, symbol, volume, chg_pct, industry, rel_vol, catalyst_summary]
+      [today_str, symbol, volume, chg_pct, industry, rel_vol, catalyst_summary, run_ts]
   )
   time.sleep(5)
 
 if rows_to_add:
+  header_row = sheet.row_values(1)
+  if (
+      header_row
+      and header_row[0].strip().lower() == "date"
+      and (len(header_row) < 8 or not header_row[7].strip())
+  ):
+    sheet.update(
+        range_name="H1",
+        values=[["Run Time (IST / CET)"]],
+        value_input_option="USER_ENTERED",
+    )
   sheet.append_rows(rows_to_add, value_input_option="USER_ENTERED")
   print(f"Logged {len(rows_to_add)} gappers for {today_str}.")
 else:

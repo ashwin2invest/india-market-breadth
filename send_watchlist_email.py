@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 import json
 import os
+import re
 import smtplib
 import gspread
 
@@ -16,7 +17,12 @@ def extract_ind_ep_2b_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
     return []
 
   header = rows[0]
-  non_empty_cols = [idx for idx, val in enumerate(header) if val.strip()]
+  # Match YYYY-MM-DD headers only (ignores adjacent Run Time headers in Row 1)
+  non_empty_cols = [
+      idx
+      for idx, val in enumerate(header)
+      if re.fullmatch(r"\d{4}-\d{2}-\d{2}", val.strip())
+  ]
   latest_cols = non_empty_cols[-num_cols:]
 
   seen = set()

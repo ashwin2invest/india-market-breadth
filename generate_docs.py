@@ -163,7 +163,7 @@ html = f"""<!DOCTYPE html>
 
   <div class="card">
     <h2>4. End-of-Day Episodic Pivot Scanner (<code>IND-EP-2B</code> Tab)</h2>
-    <p>Executed at India market close by <code>fetch_ep_2b.py</code>, writing each trading date into two adjacent columns (<code>Symbol</code> | <code>Industry</code>, with the date in Row 1 of the Symbol column), grouped &amp; sorted alphabetically by <code>Industry</code> (then <code>Symbol</code>). Retains the latest 5 ISO weeks, highlights each week with a distinct light pastel color, and renders a horizontal bar chart of Industry occurrences (ordered highest to lowest, with counts labeled on each bar) underneath each week.</p>
+    <p>Executed at India market close by <code>fetch_ep_2b.py</code>, writing each trading date into two adjacent columns (<code>Symbol</code> | <code>Industry</code>, with the date in Row 1 of the Symbol column and the <code>IST / CET(CEST)</code> run timestamp in Row 1 of the Industry column), grouped &amp; sorted alphabetically by <code>Industry</code> (then <code>Symbol</code>). Retains the latest 5 ISO weeks, highlights each week with a distinct light pastel color, and renders a horizontal bar chart of Industry occurrences (ordered highest to lowest, with counts labeled on each bar) underneath each week.</p>
     <ul>
       <li><strong>Exchange &amp; Asset Type:</strong> <code>NSE</code> (<code>stock</code> only &mdash; ETFs excluded)</li>
       <li><strong>Minimum Price:</strong> <code>&gt; {ep_price} INR</code></li>
@@ -175,7 +175,7 @@ html = f"""<!DOCTYPE html>
 
   <div class="card">
     <h2>5. Weekly Movers Scanners (<code>Study-10Per</code> &amp; <code>Study-US-20Per</code> Tabs)</h2>
-    <p>Executed at market close by <code>fetch_ind_10_percent.py</code> and <code>fetch_us_20_percent.py</code> (via <code>weekly_movers_helper.py</code>), upserting daily counts into <code>A:D</code> (with <code>D</code> holding <code>=-C</code>) and maintaining diverging stacked column charts (green Up bars above 0, red Down bars below 0).</p>
+    <p>Executed at market close by <code>fetch_ind_10_percent.py</code> and <code>fetch_us_20_percent.py</code> (via <code>weekly_movers_helper.py</code>), upserting daily counts into <code>A:E</code> (with <code>D</code> holding <code>=-C</code> and <code>E</code> logging the <code>IST / CET(CEST)</code> run time) and maintaining diverging stacked column charts (green Up bars above 0, red Down bars below 0).</p>
     <table>
       <thead>
         <tr><th>Market</th><th>Script &amp; Tab</th><th>Exchanges</th><th>Min Price</th><th>Min Vol (1W)</th><th>Perf (1W)</th></tr>
@@ -204,7 +204,7 @@ html = f"""<!DOCTYPE html>
   </div>
   <div class="card">
     <h2>8. NSE Momentum Bursts Scanner (<code>IND-MOM-Bursts</code> Tab)</h2>
-    <p>Runs at 15:00 IST (Mon&ndash;Fri) via <code>fetch_IND_MOM_bursts.py</code>, writing 3 columns per date (Row 1 = <code>DD/MM/YYYY</code>, Row 2 = <code>Symbol | Industry | Catalyst</code>, sorted A&ndash;Z by <code>Industry</code>). Retains 2 full weeks and prunes Week 1 after Week 3&rsquo;s Friday entry.</p>
+    <p>Runs at 15:00 IST (Mon&ndash;Fri) via <code>fetch_IND_MOM_bursts.py</code>, writing 3 columns per date (Row 1 = <code>DD/MM/YYYY</code> + <code>IST / CET(CEST)</code> run timestamp in Cell 2, Row 2 = <code>Symbol | Industry | Catalyst</code>, sorted A&ndash;Z by <code>Industry</code>). Retains 2 full weeks and prunes Week 1 after Week 3&rsquo;s Friday entry.</p>
     <ul>
       <li><strong>Exchange:</strong> <code>NSE</code></li>
       <li><strong>Minimum Price:</strong> <code>&gt; {mom_price} INR</code></li>

@@ -3,6 +3,7 @@ import json
 import os
 import gspread
 import requests
+from time_utils import format_run_timestamp
 
 TV_HEADERS = {"User-Agent": "Mozilla/5.0"}
 
@@ -160,7 +161,7 @@ def _ensure_diverging_chart(spreadsheet, sheet, tab_name, chart_title):
                       "anchorCell": {
                           "sheetId": sheet.id,
                           "rowIndex": 1,
-                          "columnIndex": 5,
+                          "columnIndex": 6,
                       },
                       "widthPixels": 860,
                       "heightPixels": 440,
@@ -199,9 +200,9 @@ def run_weekly_movers_study(
 
   existing_col_a = sheet.col_values(1)
   header_row = sheet.row_values(1)
-  if len(header_row) < 4:
+  if len(header_row) < 5:
     sheet.update(
-        range_name="A1:D1",
+        range_name="A1:E1",
         values=[headers_row],
         value_input_option="USER_ENTERED",
     )
@@ -213,19 +214,20 @@ def run_weekly_movers_study(
 
   tz = timezone(tz_offset)
   today_str = datetime.now(tz).strftime("%Y-%m-%d")
+  run_ts = format_run_timestamp()
 
   if today_str in existing_col_a:
     row_num = existing_col_a.index(today_str) + 1
-    row = [today_str, up_count, down_count, f"=-C{row_num}"]
+    row = [today_str, up_count, down_count, f"=-C{row_num}", run_ts]
     sheet.update(
-        range_name=f"A{row_num}:D{row_num}",
+        range_name=f"A{row_num}:E{row_num}",
         values=[row],
         value_input_option="USER_ENTERED",
     )
     print(f"Updated existing row {row_num} for {today_str} in {tab_name}.")
   else:
     next_row = total_existing_rows + 1
-    row = [today_str, up_count, down_count, f"=-C{next_row}"]
+    row = [today_str, up_count, down_count, f"=-C{next_row}", run_ts]
     sheet.append_row(row, value_input_option="USER_ENTERED")
     print(f"Appended new row for {today_str} in {tab_name}.")
 

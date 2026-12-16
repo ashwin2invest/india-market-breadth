@@ -7,6 +7,7 @@ from google.genai import types
 import gspread
 from gspread.utils import rowcol_to_a1
 import requests
+from time_utils import format_run_timestamp
 
 TAB_NAME = "IND-MOM-Bursts"
 COLS_PER_DAY = 3
@@ -160,7 +161,7 @@ def upsert_today_block(spreadsheet, sheet, all_values, blocks, today_str, rows_d
   sheet.batch_clear([f"{c1}1:{c3}{MAX_DATA_ROWS}"])
 
   grid_values = [
-      [today_str, "", ""],
+      [today_str, format_run_timestamp(), ""],
       ["Symbol", "Industry", "Catalyst"],
   ] + rows_data
   end_row = len(grid_values)
@@ -181,8 +182,13 @@ def upsert_today_block(spreadsheet, sheet, all_values, blocks, today_str, rows_d
                   "startColumnIndex": target_col,
                   "endColumnIndex": target_col + COLS_PER_DAY,
               },
-              "cell": {"userEnteredFormat": {"textFormat": {"bold": True}}},
-              "fields": "userEnteredFormat.textFormat.bold",
+              "cell": {
+                  "userEnteredFormat": {
+                      "textFormat": {"bold": True},
+                      "wrapStrategy": "WRAP",
+                  }
+              },
+              "fields": "userEnteredFormat(textFormat.bold,wrapStrategy)",
           }
       },
       {

@@ -5,6 +5,7 @@ import os
 import gspread
 from gspread.utils import rowcol_to_a1
 import requests
+from time_utils import format_run_timestamp
 
 TAB_NAME = "IND-EP-2B"
 MAX_DATA_ROWS = 101  # Row 1 header + up to 100 symbols (rows 2..101)
@@ -219,7 +220,9 @@ def upsert_today_columns(spreadsheet, sheet, blocks, today_str, parsed_items):
   c2 = col_letter(target_col + 1)
   sheet.batch_clear([f"{c1}1:{c2}{MAX_DATA_ROWS}"])
 
-  grid_values = [[today_str, ""]] + [[sym, ind] for sym, ind in parsed_items]
+  grid_values = [[today_str, format_run_timestamp()]] + [
+      [sym, ind] for sym, ind in parsed_items
+  ]
   end_row = len(grid_values)
   sheet.update(
       range_name=f"{c1}1:{c2}{end_row}",
@@ -290,9 +293,10 @@ def apply_weekly_colors_and_bar_charts(spreadsheet, sheet):
               "userEnteredFormat": {
                   "textFormat": {"bold": True},
                   "horizontalAlignment": "CENTER",
+                  "wrapStrategy": "WRAP",
               }
           },
-          "fields": "userEnteredFormat(textFormat.bold,horizontalAlignment)",
+          "fields": "userEnteredFormat(textFormat.bold,horizontalAlignment,wrapStrategy)",
       }
   })
 
