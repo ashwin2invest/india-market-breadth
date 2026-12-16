@@ -97,6 +97,7 @@ def fetch_mom_bursts():
         "industry": (d[2] or "N/A").strip(),
         "perf_1w": round(d[3], 2) if d[3] is not None else 0.0,
     })
+  results.sort(key=lambda item: (item["industry"].lower(), item["symbol"]))
   return results
 
 

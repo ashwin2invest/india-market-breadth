@@ -204,7 +204,7 @@ html = f"""<!DOCTYPE html>
   </div>
   <div class="card">
     <h2>8. NSE Momentum Bursts Scanner (<code>IND-MOM-Bursts</code> Tab)</h2>
-    <p>Runs at 15:00 IST (Mon&ndash;Fri) via <code>fetch_IND_MOM_bursts.py</code>, writing 3 columns per date (Row 1 = <code>DD/MM/YYYY</code>, Row 2 = <code>Symbol | Industry | Catalyst</code>). Retains 2 full weeks and prunes Week 1 after Week 3&rsquo;s Friday entry.</p>
+    <p>Runs at 15:00 IST (Mon&ndash;Fri) via <code>fetch_IND_MOM_bursts.py</code>, writing 3 columns per date (Row 1 = <code>DD/MM/YYYY</code>, Row 2 = <code>Symbol | Industry | Catalyst</code>, sorted A&ndash;Z by <code>Industry</code>). Retains 2 full weeks and prunes Week 1 after Week 3&rsquo;s Friday entry.</p>
     <ul>
       <li><strong>Exchange:</strong> <code>NSE</code></li>
       <li><strong>Minimum Price:</strong> <code>&gt; {mom_price} INR</code></li>
