@@ -2,7 +2,7 @@ from datetime import timedelta
 from weekly_movers_helper import run_weekly_movers_study
 
 TV_URL = "https://scanner.tradingview.com/india/scan"
-TAB_NAME = "Study-10Per"
+TAB_NAME = "IND-Study-10Per"
 HEADERS_ROW = [
     "Date",
     "Up 10%+ (1W)",

@@ -8,10 +8,10 @@ import gspread
 import requests
 from time_utils import format_run_timestamp
 
-# 1. Connect to Google Sheets (Gappers tab)
+# 1. Connect to Google Sheets (IND-Gappers tab)
 creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
 gc = gspread.service_account_from_dict(creds_dict)
-sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("Gappers")
+sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("IND-Gappers")
 
 # 2. Initialize Gemini client
 ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])

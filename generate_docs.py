@@ -123,21 +123,21 @@ html = f"""<!DOCTYPE html>
         <tr><th>Workflow</th><th>File</th><th>Cron (UTC)</th><th>Local Market Time</th><th>Action Performed</th></tr>
       </thead>
       <tbody>
-        <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '30 8 * * 1-5'}</code></td><td><strong>14:00 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>Gappers</code> tab</td></tr>
-        <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code>, <code>Gappers</code> &amp; <code>IND-MOM-Bursts</code></td></tr>
+        <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '30 8 * * 1-5'}</code></td><td><strong>14:00 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>IND-Gappers</code> tab</td></tr>
+        <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code>, <code>IND-Gappers</code> &amp; <code>IND-MOM-Bursts</code></td></tr>
         <tr><td><strong>Fetch IND MOM Bursts 10-20 Per</strong></td><td><code>ind_mom_bursts.yml</code></td><td><code>{mom_crons[0] if mom_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 10&ndash;20% 1W momentum bursts &amp; AI catalysts to <code>IND-MOM-Bursts</code> tab</td></tr>
-        <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>Data</code> tab</td></tr>
+        <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>IND-Data</code> tab</td></tr>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols horizontally by date into <code>IND-EP-2B</code> tab</td></tr>
-        <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>Study-10Per</code> tab</td></tr>
-        <tr><td><strong>US Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NYSE/NASDAQ breadth metrics to <code>US_Data</code> tab</td></tr>
-        <tr><td><strong>US 20% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs US 1W &plusmn;{us20_perf_w}% counts &amp; diverging column chart to <code>Study-US-20Per</code> tab</td></tr>
-        <tr><td><strong>Missing-Entry Watchdog</strong></td><td>Google Apps Script</td><td>Daily Timer</td><td><strong>16:30 IST</strong> (Mon&ndash;Fri)</td><td>Emails alert if today's <code>Data</code> row is missing (skips weekends)</td></tr>
+        <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>IND-Study-10Per</code> tab</td></tr>
+        <tr><td><strong>US Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NYSE/NASDAQ breadth metrics to <code>US-Data</code> tab</td></tr>
+        <tr><td><strong>US 20% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs US 1W &plusmn;{us20_perf_w}% counts &amp; diverging column chart to <code>US-Study-20Per</code> tab</td></tr>
+        <tr><td><strong>Missing-Entry Watchdog</strong></td><td>Google Apps Script</td><td>Daily Timer</td><td><strong>16:30 IST</strong> (Mon&ndash;Fri)</td><td>Emails alert if today's <code>IND-Data</code> row is missing (skips weekends)</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="card">
-    <h2>2. Daily Market Breadth Logger (<code>Data</code> &amp; <code>US_Data</code> Tabs)</h2>
+    <h2>2. Daily Market Breadth Logger (<code>IND-Data</code> &amp; <code>US-Data</code> Tabs)</h2>
     <p>Both breadth scripts query TradingView's scanner API across 9 dimensions: <strong>Total Universe</strong>, <strong>Up 4%+</strong>, <strong>Down 4%+</strong>, <strong>Above 40 DMA</strong>, <strong>Above 20 EMA</strong>, <strong>Up 20%+ (1M)</strong>, <strong>Down 20%+ (1M)</strong>, <strong>Up 25%+ (3M)</strong>, and <strong>Down 25%+ (3M)</strong>.</p>
     <table>
       <thead>
@@ -151,7 +151,7 @@ html = f"""<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>3. Morning Pre-Market Gapper &amp; AI Catalyst Scanner (<code>Gappers</code> Tab)</h2>
+    <h2>3. Morning Pre-Market Gapper &amp; AI Catalyst Scanner (<code>IND-Gappers</code> Tab)</h2>
     <ul>
       <li><strong>Exchange &amp; Asset Type:</strong> <code>NSE</code> (<code>stock</code> only &mdash; ETFs excluded)</li>
       <li><strong>Minimum Price:</strong> <code>&gt; {gap_price} INR</code></li>
@@ -174,15 +174,15 @@ html = f"""<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>5. Weekly Movers Scanners (<code>Study-10Per</code> &amp; <code>Study-US-20Per</code> Tabs)</h2>
+    <h2>5. Weekly Movers Scanners (<code>IND-Study-10Per</code> &amp; <code>US-Study-20Per</code> Tabs)</h2>
     <p>Executed at market close by <code>fetch_ind_10_percent.py</code> and <code>fetch_us_20_percent.py</code> (via <code>weekly_movers_helper.py</code>), upserting daily counts into <code>A:E</code> (with <code>D</code> holding <code>=-C</code> and <code>E</code> logging the <code>IST / CET(CEST)</code> run time) and maintaining diverging stacked column charts (green Up bars above 0, red Down bars below 0).</p>
     <table>
       <thead>
         <tr><th>Market</th><th>Script &amp; Tab</th><th>Exchanges</th><th>Min Price</th><th>Min Vol (1W)</th><th>Perf (1W)</th></tr>
       </thead>
       <tbody>
-        <tr><td><strong>India</strong></td><td><code>fetch_ind_10_percent.py</code> &rarr; <code>Study-10Per</code></td><td>NSE</td><td><code>&gt; {ind10_price} INR</code></td><td><code>&gt; {ind10_vol_1w}</code></td><td><code>&gt; {ind10_perf_w}%</code> / <code>&lt; -{ind10_perf_w}%</code></td></tr>
-        <tr><td><strong>United States</strong></td><td><code>fetch_us_20_percent.py</code> &rarr; <code>Study-US-20Per</code></td><td>NASDAQ, NYSE, NYSE Arca (<code>AMEX</code>)</td><td><code>&gt; ${us20_price}</code></td><td><code>&gt; {us20_vol_1w}</code></td><td><code>&gt; {us20_perf_w}%</code> / <code>&lt; -{us20_perf_w}%</code></td></tr>
+        <tr><td><strong>India</strong></td><td><code>fetch_ind_10_percent.py</code> &rarr; <code>IND-Study-10Per</code></td><td>NSE</td><td><code>&gt; {ind10_price} INR</code></td><td><code>&gt; {ind10_vol_1w}</code></td><td><code>&gt; {ind10_perf_w}%</code> / <code>&lt; -{ind10_perf_w}%</code></td></tr>
+        <tr><td><strong>United States</strong></td><td><code>fetch_us_20_percent.py</code> &rarr; <code>US-Study-20Per</code></td><td>NASDAQ, NYSE, NYSE Arca (<code>AMEX</code>)</td><td><code>&gt; ${us20_price}</code></td><td><code>&gt; {us20_vol_1w}</code></td><td><code>&gt; {us20_perf_w}%</code> / <code>&lt; -{us20_perf_w}%</code></td></tr>
       </tbody>
     </table>
   </div>
@@ -199,7 +199,7 @@ html = f"""<!DOCTYPE html>
     <p>Runs at 15:00 IST (Mon&ndash;Fri) via Gmail SMTP and emails comma-separated bare symbols for direct TradingView watchlist import:</p>
     <ul>
       <li><strong><code>IND-EP-2B</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> non-empty date columns (newest column first).</li>
-      <li><strong><code>Gappers</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> unique dates in Column A (reading tickers from Column B).</li>
+      <li><strong><code>IND-Gappers</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> unique dates in Column A (reading tickers from Column B).</li>
       <li><strong><code>IND-MOM-Bursts</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> <code>DD/MM/YYYY</code> date columns (newest column first).</li>
     </ul>
   </div>

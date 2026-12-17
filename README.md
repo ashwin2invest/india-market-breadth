@@ -8,14 +8,14 @@ Automated pipeline that queries TradingView's stock scanner APIs, enriches morni
 
 ```text
 TradingView Scanner API (India & US)
-   ├── 14:00 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [Gappers]
+   ├── 14:00 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [IND-Gappers]
    ├── 15:00 IST (Mon–Fri) ──▶ fetch_IND_MOM_bursts.py (+ Gemini) ──▶ Google Sheet: [IND-MOM-Bursts]
-   ├── 15:00 IST (Mon–Fri) ──▶ send_watchlist_email.py            ──▶ Email (IND-EP-2B, Gappers & IND-MOM-Bursts last 5)
-   ├── 15:45 IST (Mon–Fri) ──▶ fetch_breadth.py                   ──▶ Google Sheet: [Data]
+   ├── 15:00 IST (Mon–Fri) ──▶ send_watchlist_email.py            ──▶ Email (IND-EP-2B, IND-Gappers & IND-MOM-Bursts last 5)
+   ├── 15:45 IST (Mon–Fri) ──▶ fetch_breadth.py                   ──▶ Google Sheet: [IND-Data]
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_ep_2b.py                     ──▶ Google Sheet: [IND-EP-2B]
-   ├── 15:45 IST (Mon–Fri) ──▶ fetch_ind_10_percent.py            ──▶ Google Sheet: [Study-10Per]
-   ├── 16:15 EST (Mon–Fri) ──▶ fetch_us_breadth.py                ──▶ Google Sheet: [US_Data]
-   └── 16:15 EST (Mon–Fri) ──▶ fetch_us_20_percent.py             ──▶ Google Sheet: [Study-US-20Per]
+   ├── 15:45 IST (Mon–Fri) ──▶ fetch_ind_10_percent.py            ──▶ Google Sheet: [IND-Study-10Per]
+   ├── 16:15 EST (Mon–Fri) ──▶ fetch_us_breadth.py                ──▶ Google Sheet: [US-Data]
+   └── 16:15 EST (Mon–Fri) ──▶ fetch_us_20_percent.py             ──▶ Google Sheet: [US-Study-20Per]
                                                                           │
                                                                           ▼
                                                                    Google Sheet: [Mobile]
@@ -30,16 +30,16 @@ Push to main (*.py / workflows) ──▶ update_docs.yml ──▶ generate_doc
 
 | Script | Target Tab | Data Source & Filters | Role |
 | :--- | :--- | :--- | :--- |
-| `fetch_breadth.py` | `Data` | TradingView India (`NSE`)<br>`close > 10` INR, `market_cap_basic > 5,000,000,000` INR, `Value.Traded > 5,000,000` INR | Computes 9 daily NSE breadth counts and upserts today's IST (`UTC+5:30`) row in columns `A:K` (with `Run Time (IST / CET)` in `K`). |
-| `fetch_us_breadth.py` | `US_Data` | TradingView America (`NYSE`, `NASDAQ`)<br>`close > 5` USD, `market_cap_basic > 300,000,000` USD, `Value.Traded > 10,000,000` USD | Computes the same 9 daily US breadth counts and upserts today's US Eastern (`UTC-5`) row in columns `A:K` (with `Run Time (IST / CET)` in `K`). |
-| `fetch_gappers.py` | `Gappers` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 15` INR, `gap > 2.2%`, `volume > 1,000,000` shares (top 15 by volume) | Scans morning NSE gappers, queries `gemini-3.5-flash-lite` with Google Search grounding (`temperature=0.3`, 5s delay between stocks) for a 45–65 word catalyst summary, and appends rows with IST date + `Run Time (IST / CET)` in `H`. |
+| `fetch_breadth.py` | `IND-Data` | TradingView India (`NSE`)<br>`close > 10` INR, `market_cap_basic > 5,000,000,000` INR, `Value.Traded > 5,000,000` INR | Computes 9 daily NSE breadth counts and upserts today's IST (`UTC+5:30`) row in columns `A:K` (with `Run Time (IST / CET)` in `K`). |
+| `fetch_us_breadth.py` | `US-Data` | TradingView America (`NYSE`, `NASDAQ`)<br>`close > 5` USD, `market_cap_basic > 300,000,000` USD, `Value.Traded > 10,000,000` USD | Computes the same 9 daily US breadth counts and upserts today's US Eastern (`UTC-5`) row in columns `A:K` (with `Run Time (IST / CET)` in `K`). |
+| `fetch_gappers.py` | `IND-Gappers` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 15` INR, `gap > 2.2%`, `volume > 1,000,000` shares (top 15 by volume) | Scans morning NSE gappers, queries `gemini-3.5-flash-lite` with Google Search grounding (`temperature=0.3`, 5s delay between stocks) for a 45–65 word catalyst summary, and appends rows with IST date + `Run Time (IST / CET)` in `H`. |
 | `fetch_ep_2b.py` | `IND-EP-2B` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 10` INR, `market_cap_basic > 5,000,000,000` INR, `change_from_open > 2.5%`, `Value.Traded > 700,000,000` INR (top 100 by `Value.Traded`) | Scans end-of-day EP candidates, upserts adjacent `Symbol` + `Industry` columns (Row 1 = `YYYY-MM-DD` \| `IST / CET` run time) sorted alphabetically by `Industry`, retains only the latest 5 ISO weeks, applies per-week pastel fills, and builds a horizontal Industry bar chart (sorted highest to lowest with occurrence labels) under each week. |
 | `fetch_IND_MOM_bursts.py` | `IND-MOM-Bursts` | TradingView India (`NSE`)<br>`close > 15` INR, `market_cap_basic >= 20,000,000,000` INR, `10% < Perf.W < 20%`, `Value.Traded\|1M > 100,000,000` INR, `average_volume_30d_calc > 100,000` | Extracts matching stocks & industries sorted A–Z by `Industry`, summarizes each main catalyst (<100 words) via `gemini-3.5-flash-lite` + Google Search, upserts 3 columns per `DD/MM/YYYY` date (Row 1 = Date + `IST / CET` run time, Row 2 = `Symbol \| Industry \| Catalyst`), and removes Week 1 after Week 3's Friday entry. |
-| `fetch_ind_10_percent.py` | `Study-10Per` | TradingView India (`NSE`)<br>`close > 10` INR, `volume\|1W > 100,000`, `Perf.W > 10` (Up) / `Perf.W < -10` (Down) | Counts NSE stocks up/down >10% over 1W via `weekly_movers_helper.py`, upserts today's IST row in `A:E` (positive counts in `B:C`, `=-C` helper in `D`, `Run Time` in `E`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
-| `fetch_us_20_percent.py` | `Study-US-20Per` | TradingView America (`NASDAQ`, `NYSE`, `AMEX` [NYSE Arca])<br>`close > 3` USD, `volume\|1W > 100,000`, `Perf.W > 20` (Up) / `Perf.W < -20` (Down) | Counts US stocks up/down >20% over 1W via `weekly_movers_helper.py`, upserts today's US Eastern (`UTC-5`) row in `A:E` (`=-C` helper in `D`, `Run Time` in `E`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
-| `weekly_movers_helper.py` | `Study-10Per`, `Study-US-20Per` | Shared helper module | Implements TradingView count queries, `A:E` row upsert + column `D` formula backfill, and diverging stacked column chart creation/upgrade (`SHOW_ALL`). |
+| `fetch_ind_10_percent.py` | `IND-Study-10Per` | TradingView India (`NSE`)<br>`close > 10` INR, `volume\|1W > 100,000`, `Perf.W > 10` (Up) / `Perf.W < -10` (Down) | Counts NSE stocks up/down >10% over 1W via `weekly_movers_helper.py`, upserts today's IST row in `A:E` (positive counts in `B:C`, `=-C` helper in `D`, `Run Time` in `E`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
+| `fetch_us_20_percent.py` | `US-Study-20Per` | TradingView America (`NASDAQ`, `NYSE`, `AMEX` [NYSE Arca])<br>`close > 3` USD, `volume\|1W > 100,000`, `Perf.W > 20` (Up) / `Perf.W < -20` (Down) | Counts US stocks up/down >20% over 1W via `weekly_movers_helper.py`, upserts today's US Eastern (`UTC-5`) row in `A:E` (`=-C` helper in `D`, `Run Time` in `E`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
+| `weekly_movers_helper.py` | `IND-Study-10Per`, `US-Study-20Per` | Shared helper module | Implements TradingView count queries, `A:E` row upsert + column `D` formula backfill, and diverging stacked column chart creation/upgrade (`SHOW_ALL`). |
 | `time_utils.py` | All sheet logger tabs | Shared timestamp helper | Formats execution timestamps as `HH:MM:SS IST HH:MM:SS CET` (auto-adjusting `CET`/`CEST` via `Europe/Berlin`). |
-| `send_watchlist_email.py` | Reads `IND-EP-2B`, `Gappers`, `IND-MOM-Bursts` | Google Sheets (`IND-EP-2B` & `IND-MOM-Bursts` last 5 date columns, `Gappers` last 5 unique dates) | Deduplicates bare tickers under tab headings (`IND-EP-2B`, `Gappers`, `IND-MOM-Bursts`) as comma-separated lists and emails them via Gmail SMTP (`smtp.gmail.com:465` / `587`). |
+| `send_watchlist_email.py` | Reads `IND-EP-2B`, `IND-Gappers`, `IND-MOM-Bursts` | Google Sheets (`IND-EP-2B` & `IND-MOM-Bursts` last 5 date columns, `IND-Gappers` last 5 unique dates) | Deduplicates bare tickers under tab headings (`IND-EP-2B`, `IND-Gappers`, `IND-MOM-Bursts`) as comma-separated lists and emails them via Gmail SMTP (`smtp.gmail.com:465` / `587`). |
 | `generate_docs.py` | `docs/index.html` (GitHub Pages) | Parses `fetch_*.py`, `send_watchlist_email.py`, and `.github/workflows/*.yml` | Extracts filter thresholds, AI model name, and cron expressions via regex and generates a static HTML dashboard at `docs/index.html`. |
 
 ### Breadth Metrics Logged (`fetch_breadth.py` & `fetch_us_breadth.py`)
@@ -62,14 +62,14 @@ Both breadth scripts write the following 11 columns (`A` through `K`) using `USE
 
 The target spreadsheet (`GSHEET_ID`) contains eight tabs:
 
-1. **`Data`** — Daily end-of-day NSE market breadth time series (columns `A:K`, with `Run Time (IST / CET)` in `K`), written by `fetch_breadth.py`. Also monitored by an external Google Apps Script Missing-Entry Watchdog (16:30 IST, Mon–Fri) that sends an email alert if today's row is missing.
-2. **`US_Data`** — Daily end-of-day NYSE/NASDAQ market breadth time series (columns `A:K`, with `Run Time (IST / CET)` in `K`), written by `fetch_us_breadth.py`.
-3. **`Gappers`** — Morning NSE gap-up log written by `fetch_gappers.py` with 8 columns: Date (IST), Symbol, Volume, Change %, Industry, 10-Day Relative Volume, Gemini AI Catalyst Summary, and `Run Time (IST / CET)` in `H`.
+1. **`IND-Data`** — Daily end-of-day NSE market breadth time series (columns `A:K`, with `Run Time (IST / CET)` in `K`), written by `fetch_breadth.py`. Also monitored by an external Google Apps Script Missing-Entry Watchdog (16:30 IST, Mon–Fri) that sends an email alert if today's row is missing.
+2. **`US-Data`** — Daily end-of-day NYSE/NASDAQ market breadth time series (columns `A:K`, with `Run Time (IST / CET)` in `K`), written by `fetch_us_breadth.py`.
+3. **`IND-Gappers`** — Morning NSE gap-up log written by `fetch_gappers.py` with 8 columns: Date (IST), Symbol, Volume, Change %, Industry, 10-Day Relative Volume, Gemini AI Catalyst Summary, and `Run Time (IST / CET)` in `H`.
 4. **`IND-EP-2B`** — Horizontal date-pair matrix (`Symbol` + `Industry` side-by-side) of high-turnover NSE Episodic Pivot stocks written by `fetch_ep_2b.py`. Row 1 stores `YYYY-MM-DD` above each Symbol column and `IST / CET` run time above each Industry column; rows 2+ list matching tickers grouped alphabetically by `Industry`. Retains the latest 5 ISO weeks, highlights each week in a distinct light pastel color, and displays a horizontal Industry bar chart (highest to lowest occurrence with bar labels) underneath each week.
 5. **`IND-MOM-Bursts`** — Horizontal 3-column-per-date log (`DD/MM/YYYY` + `IST / CET` run time in Row 1; `Symbol`, `Industry`, `Catalyst` in Row 2) of NSE stocks gaining 10%–20% over 1W, maintained by `fetch_IND_MOM_bursts.py` with <100-word Gemini catalyst summaries and 2-week rolling retention (pruning Week 1 after Week 3's Friday entry).
-6. **`Study-10Per`** — Daily NSE 1-week ±10% movers count (`Date`, `Up 10%+ (1W)`, `Down 10%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart (green Up bars above 0, red Down bars below 0) maintained by `fetch_ind_10_percent.py`.
-7. **`Study-US-20Per`** — Daily US (NASDAQ, NYSE, NYSE Arca) 1-week ±20% movers count (`Date`, `Up 20%+ (1W)`, `Down 20%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart maintained by `fetch_us_20_percent.py`.
-8. **`Mobile`** — Mobile-friendly summary and regime dashboard driven by spreadsheet formulas reading from `Data` and `US_Data`:
+6. **`IND-Study-10Per`** — Daily NSE 1-week ±10% movers count (`Date`, `Up 10%+ (1W)`, `Down 10%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart (green Up bars above 0, red Down bars below 0) maintained by `fetch_ind_10_percent.py`.
+7. **`US-Study-20Per`** — Daily US (NASDAQ, NYSE, NYSE Arca) 1-week ±20% movers count (`Date`, `Up 20%+ (1W)`, `Down 20%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart maintained by `fetch_us_20_percent.py`.
+8. **`Mobile`** — Mobile-friendly summary and regime dashboard driven by spreadsheet formulas reading from `IND-Data` and `US-Data`:
    - **Market Stages**: `WASHOUT` (20 EMA < 15%), `THRUST` (Up 4%+ >= 250 IN / 500 US), `BOUNCE` (20 EMA >= 30% & 40 DMA < 40%), `TREND` (40 DMA >= 50%), or `BREAKDOWN`.
    - **Chop / Regime Quality Detector**: Compares today vs. yesterday (`COUNTA - 1`) to flag Failed Follow-Through (strong Up 4%+ yesterday followed by falling 20 EMA % today), Ping-Pong Reversals, or Sideways Dead-Zones.
 
@@ -79,9 +79,9 @@ The target spreadsheet (`GSHEET_ID`) contains eight tabs:
 
 Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same trading day updates today's data in place rather than creating duplicate rows or columns:
 
-- **Row-Based Upsert (`Data` via `fetch_breadth.py`, `US_Data` via `fetch_us_breadth.py`, `Study-10Per` via `fetch_ind_10_percent.py`, `Study-US-20Per` via `fetch_us_20_percent.py`)**:
+- **Row-Based Upsert (`IND-Data` via `fetch_breadth.py`, `US-Data` via `fetch_us_breadth.py`, `IND-Study-10Per` via `fetch_ind_10_percent.py`, `US-Study-20Per` via `fetch_us_20_percent.py`)**:
   1. Reads all existing dates in column A (`sheet.col_values(1)`).
-  2. If `today_str` is already present, locates its 1-based row index (`existing_dates.index(today_str) + 1`) and overwrites the row in place (`A{row_num}:K{row_num}` for `Data`/`US_Data`; `A{row_num}:E{row_num}` for `Study-10Per`/`Study-US-20Per`) via `sheet.update(...)`.
+  2. If `today_str` is already present, locates its 1-based row index (`existing_dates.index(today_str) + 1`) and overwrites the row in place (`A{row_num}:K{row_num}` for `IND-Data`/`US-Data`; `A{row_num}:E{row_num}` for `IND-Study-10Per`/`US-Study-20Per`) via `sheet.update(...)`.
   3. Otherwise, appends a new row at the bottom via `sheet.append_row(...)`.
 
 - **Column-Based Upsert & 5-Week Rolling Window (`IND-EP-2B` via `fetch_ep_2b.py`)**:
@@ -95,7 +95,7 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
   2. Reuses cached catalysts from today's block on same-day re-runs and overwrites today's 3 columns in place (or appends to the right).
   3. After Friday's entry of Week 3 (or if a 4th week begins), deletes Week 1's columns via `deleteDimension`, keeping the latest 2 weeks.
 
-- **Append Behavior (`Gappers` via `fetch_gappers.py`)**:
+- **Append Behavior (`IND-Gappers` via `fetch_gappers.py`)**:
   - `fetch_gappers.py` uses `sheet.append_rows(...)` when `rows_to_add` is non-empty (no same-day deduplication/upsert).
 
 ---

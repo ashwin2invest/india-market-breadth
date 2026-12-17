@@ -72,8 +72,8 @@ def extract_ind_mom_bursts_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
 
 
 def extract_gappers_symbols(spreadsheet, num_dates=LOOKBACK_COUNT):
-  """Extract unique symbols from the latest N unique dates in Gappers (Col A=Date, Col B=Symbol)."""
-  rows = spreadsheet.worksheet("Gappers").get_all_values()
+  """Extract unique symbols from the latest N unique dates in IND-Gappers (Col A=Date, Col B=Symbol)."""
+  rows = spreadsheet.worksheet("IND-Gappers").get_all_values()
   if not rows:
     return []
 
@@ -111,7 +111,7 @@ def format_email_body(ep_symbols, gapper_symbols, mom_bursts_symbols=None):
   mom_line = ", ".join(mom_bursts_symbols) if mom_bursts_symbols else "None"
   return (
       f"IND-EP-2B\n{ep_line}\n\n"
-      f"Gappers\n{gapper_line}\n\n"
+      f"IND-Gappers\n{gapper_line}\n\n"
       f"IND-MOM-Bursts\n{mom_line}\n"
   )
 
@@ -162,12 +162,12 @@ def main():
   body = format_email_body(ep_symbols, gapper_symbols, mom_symbols)
   subject = (
       f"TradingView Watchlist ({today_str}) - "
-      "IND-EP-2B, Gappers & IND-MOM-Bursts"
+      "IND-EP-2B, IND-Gappers & IND-MOM-Bursts"
   )
   send_email(subject, body)
   print(
       f"Sent watchlist email ({len(ep_symbols)} IND-EP-2B, "
-      f"{len(gapper_symbols)} Gappers, {len(mom_symbols)} IND-MOM-Bursts) "
+      f"{len(gapper_symbols)} IND-Gappers, {len(mom_symbols)} IND-MOM-Bursts) "
       f"for {today_str}."
   )
 

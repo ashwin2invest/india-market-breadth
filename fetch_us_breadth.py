@@ -5,10 +5,10 @@ import gspread
 import requests
 from time_utils import format_run_timestamp
 
-# 1. Connect to Google Sheets (US_Data tab)
+# 1. Connect to Google Sheets (US-Data tab)
 creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
 gc = gspread.service_account_from_dict(creds_dict)
-sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("US_Data")
+sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("US-Data")
 
 # 2. Query TradingView US Scanner (NYSE & NASDAQ, Price > $5, MktCap > $300M, Dollar Vol > $10M)
 TV_URL = "https://scanner.tradingview.com/america/scan"
@@ -88,7 +88,7 @@ if today_str in existing_dates:
       values=[row],
       value_input_option="USER_ENTERED",
   )
-  print(f"Updated existing row {row_num} for {today_str} in US_Data.")
+  print(f"Updated existing row {row_num} for {today_str} in US-Data.")
 else:
   sheet.append_row(row, value_input_option="USER_ENTERED")
-  print(f"Appended new row for {today_str} in US_Data.")
+  print(f"Appended new row for {today_str} in US-Data.")

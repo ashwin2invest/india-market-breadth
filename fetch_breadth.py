@@ -8,7 +8,7 @@ from time_utils import format_run_timestamp
 # 1. Connect to Google Sheets
 creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
 gc = gspread.service_account_from_dict(creds_dict)
-sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("Data")
+sheet = gc.open_by_key(os.environ["GSHEET_ID"]).worksheet("IND-Data")
 
 # 2. Query TradingView India Scanner directly (NSE, Price > 10, MktCap > 5B INR, Turnover > 10M INR)
 TV_URL = "https://scanner.tradingview.com/india/scan"
@@ -92,7 +92,7 @@ if today_str in existing_dates:
       values=[row],
       value_input_option="USER_ENTERED",
   )
-  print(f"Updated existing row {row_num} for {today_str} in Data.")
+  print(f"Updated existing row {row_num} for {today_str} in IND-Data.")
 else:
   sheet.append_row(row, value_input_option="USER_ENTERED")
-  print(f"Appended new row for {today_str} in Data.")
+  print(f"Appended new row for {today_str} in IND-Data.")
