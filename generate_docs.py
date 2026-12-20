@@ -133,7 +133,7 @@ html = f"""<!DOCTYPE html>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '20 9 * * 1-5'}</code></td><td><strong>14:50 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols &amp; Industry bars into <code>IND-EP-2B</code> tab</td></tr>
         <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code>, <code>IND-Gappers</code> &amp; <code>IND-MOM-Bursts</code></td></tr>
         <tr><td><strong>Fetch IND MOM Bursts 10-20 Per</strong></td><td><code>ind_mom_bursts.yml</code></td><td><code>{mom_crons[0] if mom_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 10&ndash;20% 1W momentum bursts &amp; AI catalysts to <code>IND-MOM-Bursts</code> tab</td></tr>
-        <tr><td><strong>IND Gap EP MOM Confluence</strong></td><td><code>gap_ep_mom.yml</code></td><td><code>{confluence_crons[0] if confluence_crons else '35 9 * * 1-5'}</code></td><td><strong>15:05 IST</strong> (Mon&ndash;Fri)</td><td>Logs common today symbols across all 3 scans with TV volume &amp; MF+FII fund counts to <code>IND-Gap-EP-MOM</code></td></tr>
+        <tr><td><strong>IND Gap EP MOM Confluence</strong></td><td><code>gap_ep_mom.yml</code></td><td><code>{confluence_crons[0] if confluence_crons else '35 9 * * 1-5'}</code></td><td><strong>15:05 IST</strong> (Mon&ndash;Fri)</td><td>Logs stocks in &ge;2 of 3 scans (<code>IND-EP-2B</code>, <code>IND-Gappers</code>, <code>IND-MOM-Bursts</code>) with TV volume &amp; MF+FII fund counts to <code>IND-Gap-EP-MOM</code></td></tr>
         <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>IND-Data</code> tab</td></tr>
         <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>IND-Study-10Per</code> tab</td></tr>
         <tr><td><strong>US Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[2] if len(daily_crons) > 2 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NYSE/NASDAQ breadth metrics to <code>US-Data</code> tab</td></tr>
@@ -224,10 +224,10 @@ html = f"""<!DOCTYPE html>
     </ul>
   </div>
   <div class="card">
-    <h2>9. Daily Triple-Confluence Scanner (<code>IND-Gap-EP-MOM</code> Tab)</h2>
-    <p>Runs at 15:05 IST (Mon&ndash;Fri) via <code>fetch_gap_ep_mom.py</code>, finding stocks present on the same day across all three tabs (<code>IND-EP-2B &cap; IND-Gappers &cap; IND-MOM-Bursts</code>). Retains current ISO week rows only (upserts today, prunes prior weeks), and supports an optional manual <code>target_date</code> input for testing past dates without disturbing current-week rows.</p>
+    <h2>9. Daily Confluence Scanner (<code>IND-Gap-EP-MOM</code> Tab)</h2>
+    <p>Runs at 15:05 IST (Mon&ndash;Fri) via <code>fetch_gap_ep_mom.py</code>, finding stocks present on the same day in at least 2 of the 3 tabs (<code>IND-EP-2B</code>, <code>IND-Gappers</code>, <code>IND-MOM-Bursts</code>; 3/3 matches sorted first). Retains current ISO week rows only (upserts today, prunes prior weeks), and supports an optional manual <code>target_date</code> input for testing past dates without disturbing current-week rows.</p>
     <ul>
-      <li><strong>Columns:</strong> <code>Symbol | Volume | Funds | Run Time (IST / CET) | Date</code></li>
+      <li><strong>Columns:</strong> <code>Symbol | Scans | Volume | Funds | Run Time (IST / CET) | Date</code></li>
       <li><strong>Volume:</strong> Batched TradingView <code>india/scan</code> query across all matched tickers</li>
       <li><strong>Funds (MF + FII/FPI):</strong> <code>{confluence_ai_model}</code> with Google Search Grounding, cached for <code>{cache_ttl_days}</code> days in hidden tab <code>_Funds_Cache</code></li>
     </ul>

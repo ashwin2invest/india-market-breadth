@@ -12,7 +12,7 @@ from time_utils import IST, format_run_timestamp
 TAB_NAME = "IND-Gap-EP-MOM"
 CACHE_TAB_NAME = "_Funds_Cache"
 CACHE_TTL_DAYS = 30
-HEADERS_ROW = ["Symbol", "Volume", "Funds", "Run Time (IST / CET)", "Date"]
+HEADERS_ROW = ["Symbol", "Scans", "Volume", "Funds", "Run Time (IST / CET)", "Date"]
 
 
 def parse_date_flex(text):
@@ -83,7 +83,7 @@ def get_today_gappers_symbols(spreadsheet, today_date):
 
 
 def get_common_today_symbols(spreadsheet, today_date):
-  """Return sorted list of symbols present today in all 3 tabs."""
+  """Return [(symbol, scans_label), ...] present today in at least 2 of 3 tabs."""
   ep_syms = get_today_symbols_from_column_tab(
       spreadsheet, "IND-EP-2B", today_date.strftime("%Y-%m-%d"), 1, 102
   )
@@ -91,7 +91,21 @@ def get_common_today_symbols(spreadsheet, today_date):
   mom_syms = get_today_symbols_from_column_tab(
       spreadsheet, "IND-MOM-Bursts", today_date.strftime("%d/%m/%Y"), 2, 53
   )
-  return sorted(ep_syms & gapper_syms & mom_syms)
+
+  matches = []
+  for sym in ep_syms | gapper_syms | mom_syms:
+    tags = []
+    if sym in gapper_syms:
+      tags.append("GAP")
+    if sym in ep_syms:
+      tags.append("EP")
+    if sym in mom_syms:
+      tags.append("MOM")
+    if len(tags) >= 2:
+      matches.append((len(tags), sym, "+".join(tags)))
+
+  matches.sort(key=lambda item: (-item[0], item[1]))
+  return [(sym, label) for _, sym, label in matches]
 
 
 def fetch_batch_volumes(symbols):
@@ -225,16 +239,16 @@ def upsert_current_week_rows(
   existing = sheet.get_all_values()
   kept_rows = []
   for row in existing[1:]:
-    if len(row) < 5:
+    if len(row) < 6:
       continue
-    row_date = parse_date_flex(row[4])
+    row_date = parse_date_flex(row[5])
     if row_date is None:
       continue
     if row_date == today_date:
       continue  # Replace today's entries with latest run
     if prune_older_weeks and week_key(row_date) != current_wk:
       continue  # Remove data from older weeks
-    kept_rows.append(row[:5])
+    kept_rows.append(row[:6])
 
   final_rows = kept_rows + new_rows
   grid_values = [HEADERS_ROW] + final_rows
@@ -242,10 +256,12 @@ def upsert_current_week_rows(
   clear_end = max(len(existing) + 20, len(grid_values) + 20, 100)
   if clear_end > sheet.row_count:
     sheet.add_rows(clear_end - sheet.row_count)
+  if sheet.col_count < len(HEADERS_ROW):
+    sheet.add_cols(len(HEADERS_ROW) - sheet.col_count)
 
-  sheet.batch_clear([f"A1:E{clear_end}"])
+  sheet.batch_clear([f"A1:F{clear_end}"])
   sheet.update(
-      range_name=f"A1:E{len(grid_values)}",
+      range_name=f"A1:F{len(grid_values)}",
       values=grid_values,
       value_input_option="USER_ENTERED",
   )
@@ -258,7 +274,7 @@ def upsert_current_week_rows(
                   "startRowIndex": 0,
                   "endRowIndex": 1,
                   "startColumnIndex": 0,
-                  "endColumnIndex": 5,
+                  "endColumnIndex": 6,
               },
               "cell": {"userEnteredFormat": {"textFormat": {"bold": True}}},
               "fields": "userEnteredFormat.textFormat.bold",
@@ -281,8 +297,9 @@ def main():
   today_iso = today_date.strftime("%Y-%m-%d")
   run_ts = format_run_timestamp()
 
-  common_symbols = get_common_today_symbols(spreadsheet, today_date)
-  volumes = fetch_batch_volumes(common_symbols)
+  common_matches = get_common_today_symbols(spreadsheet, today_date)
+  symbols_only = [sym for sym, _ in common_matches]
+  volumes = fetch_batch_volumes(symbols_only)
 
   cache_sheet = get_or_create_cache_sheet(spreadsheet)
   fresh_cache = load_funds_cache(cache_sheet, today_date)
@@ -301,7 +318,7 @@ def main():
   cache_dirty = False
   new_rows = []
 
-  for sym in common_symbols:
+  for sym, scans_label in common_matches:
     if sym in fresh_cache:
       funds_val = fresh_cache[sym]
     else:
@@ -315,7 +332,9 @@ def main():
         funds_val = "N/A"
       time.sleep(3)
 
-    new_rows.append([sym, volumes.get(sym, 0), funds_val, run_ts, today_iso])
+    new_rows.append(
+        [sym, scans_label, volumes.get(sym, 0), funds_val, run_ts, today_iso]
+    )
 
   if cache_dirty:
     save_funds_cache(cache_sheet, all_cache_entries)
@@ -328,8 +347,8 @@ def main():
       prune_older_weeks=not is_override,
   )
   print(
-      f"Logged {len(new_rows)} common symbol(s) for {today_iso} in {TAB_NAME} "
-      f"(symbols={common_symbols})."
+      f"Logged {len(new_rows)} 2+ scan symbol(s) for {today_iso} in {TAB_NAME} "
+      f"(symbols={common_matches})."
   )
 
 
