@@ -159,6 +159,7 @@ html = f"""<!DOCTYPE html>
 
   <div class="card">
     <h2>3. Morning Pre-Market Gapper &amp; AI Catalyst Scanner (<code>IND-Gappers</code> Tab)</h2>
+    <p>Upserts today&rsquo;s matches (replacing prior runs on the same day) and keeps all rows sorted by <strong>Date descending</strong> (latest at Row 2), then <strong>Volume descending</strong>.</p>
     <ul>
       <li><strong>Exchange &amp; Asset Type:</strong> <code>NSE</code> (<code>stock</code> only &mdash; ETFs excluded)</li>
       <li><strong>Minimum Price:</strong> <code>&gt; {gap_price} INR</code></li>

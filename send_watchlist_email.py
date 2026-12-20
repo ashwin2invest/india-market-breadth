@@ -71,6 +71,17 @@ def extract_ind_mom_bursts_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
   )
 
 
+def _parse_date_sort_key(text):
+  """Parse YYYY-MM-DD or DD/MM/YYYY for chronological date sorting."""
+  s = (text or "").strip()
+  for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
+    try:
+      return datetime.strptime(s, fmt).date()
+    except ValueError:
+      continue
+  return datetime.min.date()
+
+
 def extract_gappers_symbols(spreadsheet, num_dates=LOOKBACK_COUNT):
   """Extract unique symbols from the latest N unique dates in IND-Gappers (Col A=Date, Col B=Symbol)."""
   rows = spreadsheet.worksheet("IND-Gappers").get_all_values()
@@ -91,7 +102,9 @@ def extract_gappers_symbols(spreadsheet, num_dates=LOOKBACK_COUNT):
       for r in rows[start_idx:]
       if len(r) >= 2 and r[0].strip() and r[1].strip()
   ]
-  latest_dates = list(dict.fromkeys(d for d, _ in reversed(valid_rows)))[:num_dates]
+  latest_dates = sorted(
+      {d for d, _ in valid_rows}, key=_parse_date_sort_key, reverse=True
+  )[:num_dates]
 
   seen = set()
   symbols = []
