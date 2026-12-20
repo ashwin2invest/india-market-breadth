@@ -1,0 +1,24 @@
+name: IND Gap EP MOM Confluence
+
+on:
+  schedule:
+    # 09:35 UTC = 15:05 IST / 3:05 PM IST (Monday - Friday)
+    - cron: '35 9 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  collect-confluence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install libraries
+        run: pip install requests gspread google-genai
+      - name: Collect Common Stocks and Fetch Volume & Funds
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python fetch_gap_ep_mom.py

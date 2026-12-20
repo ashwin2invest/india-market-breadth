@@ -2,6 +2,8 @@ name: Daily TradingView Breadth Logger
 
 on:
   schedule:
+    # India IND-EP-2B: 09:20 UTC = 2:50 PM IST (Mon-Fri)
+    - cron: '20 9 * * 1-5'
     # India Close: 10:15 UTC = 3:45 PM IST (Mon-Fri)
     - cron: '15 10 * * 1-5'
     # US Close: 21:15 UTC = 4:15 PM EST / 5:15 PM EDT (Mon-Fri)
@@ -26,8 +28,8 @@ jobs:
           GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
         run: python fetch_breadth.py
 
-      - name: Fetch IND-EP-2B Symbols (Scheduled 10:15 UTC or Manual)
-        if: github.event.schedule == '15 10 * * 1-5' || github.event_name == 'workflow_dispatch'
+      - name: Fetch IND-EP-2B Symbols (Scheduled 09:20 UTC or Manual)
+        if: github.event.schedule == '20 9 * * 1-5' || github.event_name == 'workflow_dispatch'
         env:
           GSHEET_ID: ${{ secrets.GSHEET_ID }}
           GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}

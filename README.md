@@ -9,10 +9,11 @@ Automated pipeline that queries TradingView's stock scanner APIs, enriches morni
 ```text
 TradingView Scanner API (India & US)
    ├── 14:00 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [IND-Gappers]
+   ├── 14:50 IST (Mon–Fri) ──▶ fetch_ep_2b.py                     ──▶ Google Sheet: [IND-EP-2B]
    ├── 15:00 IST (Mon–Fri) ──▶ fetch_IND_MOM_bursts.py (+ Gemini) ──▶ Google Sheet: [IND-MOM-Bursts]
    ├── 15:00 IST (Mon–Fri) ──▶ send_watchlist_email.py            ──▶ Email (IND-EP-2B, IND-Gappers & IND-MOM-Bursts last 5)
+   ├── 15:05 IST (Mon–Fri) ──▶ fetch_gap_ep_mom.py (+ TV + Gemini)──▶ Google Sheet: [IND-Gap-EP-MOM]
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_breadth.py                   ──▶ Google Sheet: [IND-Data]
-   ├── 15:45 IST (Mon–Fri) ──▶ fetch_ep_2b.py                     ──▶ Google Sheet: [IND-EP-2B]
    ├── 15:45 IST (Mon–Fri) ──▶ fetch_ind_10_percent.py            ──▶ Google Sheet: [IND-Study-10Per]
    ├── 16:15 EST (Mon–Fri) ──▶ fetch_us_breadth.py                ──▶ Google Sheet: [US-Data]
    └── 16:15 EST (Mon–Fri) ──▶ fetch_us_20_percent.py             ──▶ Google Sheet: [US-Study-20Per]
@@ -35,6 +36,7 @@ Push to main (*.py / workflows) ──▶ update_docs.yml ──▶ generate_doc
 | `fetch_gappers.py` | `IND-Gappers` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 15` INR, `gap > 2.2%`, `volume > 1,000,000` shares (top 15 by volume) | Scans morning NSE gappers, queries `gemini-3.5-flash-lite` with Google Search grounding (`temperature=0.3`, 5s delay between stocks) for a 45–65 word catalyst summary, and appends rows with IST date + `Run Time (IST / CET)` in `H`. |
 | `fetch_ep_2b.py` | `IND-EP-2B` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 10` INR, `market_cap_basic > 5,000,000,000` INR, `change_from_open > 2.5%`, `Value.Traded > 700,000,000` INR (top 100 by `Value.Traded`) | Scans end-of-day EP candidates, upserts adjacent `Symbol` + `Industry` columns (Row 1 = `YYYY-MM-DD` \| `IST / CET` run time) sorted alphabetically by `Industry`, retains only the latest 5 ISO weeks, applies per-week pastel fills, and builds a horizontal Industry bar chart (sorted highest to lowest with occurrence labels) under each week. |
 | `fetch_IND_MOM_bursts.py` | `IND-MOM-Bursts` | TradingView India (`NSE`)<br>`close > 15` INR, `market_cap_basic >= 20,000,000,000` INR, `10% < Perf.W < 20%`, `Value.Traded\|1M > 100,000,000` INR, `average_volume_30d_calc > 100,000` | Extracts matching stocks & industries sorted A–Z by `Industry`, summarizes each main catalyst (<100 words) via `gemini-3.5-flash-lite` + Google Search, upserts 3 columns per `DD/MM/YYYY` date (Row 1 = Date + `IST / CET` run time, Row 2 = `Symbol \| Industry \| Catalyst`), and removes Week 1 after Week 3's Friday entry. |
+| `fetch_gap_ep_mom.py` | `IND-Gap-EP-MOM`, `_Funds_Cache` (hidden) | Google Sheets (`IND-EP-2B ∩ IND-Gappers ∩ IND-MOM-Bursts`), TradingView (`volume`), Gemini Search (`MF + FII/FPI` count) | Finds today's common stocks across all 3 scans, fetches live TradingView volumes in 1 batch call, looks up Total MF + FII/FPI count (cached 30 days in `_Funds_Cache`), and keeps only current ISO week rows with same-day upsert. |
 | `fetch_ind_10_percent.py` | `IND-Study-10Per` | TradingView India (`NSE`)<br>`close > 10` INR, `volume\|1W > 100,000`, `Perf.W > 10` (Up) / `Perf.W < -10` (Down) | Counts NSE stocks up/down >10% over 1W via `weekly_movers_helper.py`, upserts today's IST row in `A:E` (positive counts in `B:C`, `=-C` helper in `D`, `Run Time` in `E`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
 | `fetch_us_20_percent.py` | `US-Study-20Per` | TradingView America (`NASDAQ`, `NYSE`, `AMEX` [NYSE Arca])<br>`close > 3` USD, `volume\|1W > 100,000`, `Perf.W > 20` (Up) / `Perf.W < -20` (Down) | Counts US stocks up/down >20% over 1W via `weekly_movers_helper.py`, upserts today's US Eastern (`UTC-5`) row in `A:E` (`=-C` helper in `D`, `Run Time` in `E`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
 | `weekly_movers_helper.py` | `IND-Study-10Per`, `US-Study-20Per` | Shared helper module | Implements TradingView count queries, `A:E` row upsert + column `D` formula backfill, and diverging stacked column chart creation/upgrade (`SHOW_ALL`). |
@@ -60,16 +62,17 @@ Both breadth scripts write the following 11 columns (`A` through `K`) using `USE
 
 ## Google Sheet Tabs
 
-The target spreadsheet (`GSHEET_ID`) contains eight tabs:
+The target spreadsheet (`GSHEET_ID`) contains nine active tabs (plus hidden `_Funds_Cache`):
 
 1. **`IND-Data`** — Daily end-of-day NSE market breadth time series (columns `A:K`, with `Run Time (IST / CET)` in `K`), written by `fetch_breadth.py`. Also monitored by an external Google Apps Script Missing-Entry Watchdog (16:30 IST, Mon–Fri) that sends an email alert if today's row is missing.
 2. **`US-Data`** — Daily end-of-day NYSE/NASDAQ market breadth time series (columns `A:K`, with `Run Time (IST / CET)` in `K`), written by `fetch_us_breadth.py`.
 3. **`IND-Gappers`** — Morning NSE gap-up log written by `fetch_gappers.py` with 8 columns: Date (IST), Symbol, Volume, Change %, Industry, 10-Day Relative Volume, Gemini AI Catalyst Summary, and `Run Time (IST / CET)` in `H`.
 4. **`IND-EP-2B`** — Horizontal date-pair matrix (`Symbol` + `Industry` side-by-side) of high-turnover NSE Episodic Pivot stocks written by `fetch_ep_2b.py`. Row 1 stores `YYYY-MM-DD` above each Symbol column and `IST / CET` run time above each Industry column; rows 2+ list matching tickers grouped alphabetically by `Industry`. Retains the latest 5 ISO weeks, highlights each week in a distinct light pastel color, and displays a horizontal Industry bar chart (highest to lowest occurrence with bar labels) underneath each week.
 5. **`IND-MOM-Bursts`** — Horizontal 3-column-per-date log (`DD/MM/YYYY` + `IST / CET` run time in Row 1; `Symbol`, `Industry`, `Catalyst` in Row 2) of NSE stocks gaining 10%–20% over 1W, maintained by `fetch_IND_MOM_bursts.py` with <100-word Gemini catalyst summaries and 2-week rolling retention (pruning Week 1 after Week 3's Friday entry).
-6. **`IND-Study-10Per`** — Daily NSE 1-week ±10% movers count (`Date`, `Up 10%+ (1W)`, `Down 10%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart (green Up bars above 0, red Down bars below 0) maintained by `fetch_ind_10_percent.py`.
-7. **`US-Study-20Per`** — Daily US (NASDAQ, NYSE, NYSE Arca) 1-week ±20% movers count (`Date`, `Up 20%+ (1W)`, `Down 20%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart maintained by `fetch_us_20_percent.py`.
-8. **`Mobile`** — Mobile-friendly summary and regime dashboard driven by spreadsheet formulas reading from `IND-Data` and `US-Data`:
+6. **`IND-Gap-EP-MOM`** — Triple-confluence watchlist (`Symbol`, `Volume`, `Funds`, `Run Time (IST / CET)`, `Date` in `A:E`) of stocks appearing on the same day across `IND-EP-2B`, `IND-Gappers`, and `IND-MOM-Bursts`, maintained by `fetch_gap_ep_mom.py` with 30-day cached MF + FII/FPI counts (`_Funds_Cache`) and current-week-only retention.
+7. **`IND-Study-10Per`** — Daily NSE 1-week ±10% movers count (`Date`, `Up 10%+ (1W)`, `Down 10%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart (green Up bars above 0, red Down bars below 0) maintained by `fetch_ind_10_percent.py`.
+8. **`US-Study-20Per`** — Daily US (NASDAQ, NYSE, NYSE Arca) 1-week ±20% movers count (`Date`, `Up 20%+ (1W)`, `Down 20%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart maintained by `fetch_us_20_percent.py`.
+9. **`Mobile`** — Mobile-friendly summary and regime dashboard driven by spreadsheet formulas reading from `IND-Data` and `US-Data`:
    - **Market Stages**: `WASHOUT` (20 EMA < 15%), `THRUST` (Up 4%+ >= 250 IN / 500 US), `BOUNCE` (20 EMA >= 30% & 40 DMA < 40%), `TREND` (40 DMA >= 50%), or `BREAKDOWN`.
    - **Chop / Regime Quality Detector**: Compares today vs. yesterday (`COUNTA - 1`) to flag Failed Follow-Through (strong Up 4%+ yesterday followed by falling 20 EMA % today), Ping-Pong Reversals, or Sideways Dead-Zones.
 
@@ -95,6 +98,10 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
   2. Reuses cached catalysts from today's block on same-day re-runs and overwrites today's 3 columns in place (or appends to the right).
   3. After Friday's entry of Week 3 (or if a 4th week begins), deletes Week 1's columns via `deleteDimension`, keeping the latest 2 weeks.
 
+- **Current-Week Upsert & Weekly Pruning (`IND-Gap-EP-MOM` via `fetch_gap_ep_mom.py`)**:
+  1. Reads `A2:E` and filters out any rows matching today's date (for same-day replacement) or any ISO week older than the current ISO week.
+  2. Appends today's triple-confluence matches `[Symbol, Volume, Funds, Run Time, Date]` and rewrites `A1:E` cleanly.
+
 - **Append Behavior (`IND-Gappers` via `fetch_gappers.py`)**:
   - `fetch_gappers.py` uses `sheet.append_rows(...)` when `rows_to_add` is non-empty (no same-day deduplication/upsert).
 
@@ -107,7 +114,8 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
 | `.github/workflows/morning_gappers.yml` | Morning India Pre-Market Gappers | `cron: '30 8 * * 1-5'` (08:30 UTC / 14:00 IST, Mon–Fri), `workflow_dispatch` | `fetch_gappers.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
 | `.github/workflows/watchlist_email.yml` | Daily TradingView Watchlist Email | `cron: '30 9 * * 1-5'` (09:30 UTC / 15:00 IST, Mon–Fri), `workflow_dispatch` | `send_watchlist_email.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` |
 | `.github/workflows/ind_mom_bursts.yml` | Fetch IND MOM Bursts 10-20 Per | `cron: '30 9 * * 1-5'` (09:30 UTC / 15:00 IST, Mon–Fri), `workflow_dispatch` | `fetch_IND_MOM_bursts.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
-| `.github/workflows/daily_run.yml` | Daily TradingView Breadth Logger | `cron: '15 10 * * 1-5'` (10:15 UTC / 15:45 IST, Mon–Fri)<br>`cron: '15 21 * * 1-5'` (21:15 UTC / 16:15 EST / 17:15 EDT, Mon–Fri)<br>`workflow_dispatch` | **10:15 UTC or manual:** `fetch_breadth.py`, `fetch_ep_2b.py`, `fetch_ind_10_percent.py`<br>**21:15 UTC or manual:** `fetch_us_breadth.py`, `fetch_us_20_percent.py` | `GSHEET_ID`, `GCP_CREDENTIALS` |
+| `.github/workflows/gap_ep_mom.yml` | IND Gap EP MOM Confluence | `cron: '35 9 * * 1-5'` (09:35 UTC / 15:05 IST, Mon–Fri), `workflow_dispatch` | `fetch_gap_ep_mom.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
+| `.github/workflows/daily_run.yml` | Daily TradingView Breadth Logger | `cron: '20 9 * * 1-5'` (09:20 UTC / 14:50 IST, Mon–Fri)<br>`cron: '15 10 * * 1-5'` (10:15 UTC / 15:45 IST, Mon–Fri)<br>`cron: '15 21 * * 1-5'` (21:15 UTC / 16:15 EST / 17:15 EDT, Mon–Fri)<br>`workflow_dispatch` | **09:20 UTC or manual:** `fetch_ep_2b.py`<br>**10:15 UTC or manual:** `fetch_breadth.py`, `fetch_ind_10_percent.py`<br>**21:15 UTC or manual:** `fetch_us_breadth.py`, `fetch_us_20_percent.py` | `GSHEET_ID`, `GCP_CREDENTIALS` |
 | `.github/workflows/update_docs.yml` | Auto-Update GitHub Pages Documentation | `push` to `main` modifying `*.py`, `.github/workflows/*.yml`, or `generate_docs.py`; `workflow_dispatch` | `generate_docs.py` -> deploys `docs/` to GitHub Pages | GitHub Pages permissions (`pages: write`, `id-token: write`) |
 
 ---
