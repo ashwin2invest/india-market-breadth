@@ -5,6 +5,12 @@ on:
     # 09:35 UTC = 15:05 IST / 3:05 PM IST (Monday - Friday)
     - cron: '35 9 * * 1-5'
   workflow_dispatch:
+    inputs:
+      target_date:
+        description: 'Optional date to test (YYYY-MM-DD or DD/MM/YYYY); leave blank for today (IST)'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   collect-confluence:
@@ -21,4 +27,5 @@ jobs:
           GSHEET_ID: ${{ secrets.GSHEET_ID }}
           GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TARGET_DATE: ${{ github.event.inputs.target_date }}
         run: python fetch_gap_ep_mom.py

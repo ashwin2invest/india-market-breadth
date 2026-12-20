@@ -202,8 +202,23 @@ def fetch_funds_count_gemini(ai_client, symbol):
   return None
 
 
-def upsert_current_week_rows(spreadsheet, sheet, today_date, new_rows):
-  """Keep only current ISO week's rows, replacing any prior entries for today."""
+def resolve_target_date(raw_target_date=None):
+  """Return (target_date, is_manual_override) using IST today if blank."""
+  raw = (raw_target_date or "").strip()
+  if not raw:
+    return datetime.now(IST).date(), False
+  parsed = parse_date_flex(raw)
+  if parsed is None:
+    raise ValueError(
+        f"Invalid TARGET_DATE '{raw}'. Use YYYY-MM-DD or DD/MM/YYYY."
+    )
+  return parsed, True
+
+
+def upsert_current_week_rows(
+    spreadsheet, sheet, today_date, new_rows, prune_older_weeks=True
+):
+  """Keep current ISO week's rows (unless manual date override), replacing today."""
   today_iso = today_date.strftime("%Y-%m-%d")
   current_wk = week_key(today_date)
 
@@ -217,7 +232,7 @@ def upsert_current_week_rows(spreadsheet, sheet, today_date, new_rows):
       continue
     if row_date == today_date:
       continue  # Replace today's entries with latest run
-    if week_key(row_date) != current_wk:
+    if prune_older_weeks and week_key(row_date) != current_wk:
       continue  # Remove data from older weeks
     kept_rows.append(row[:5])
 
@@ -262,7 +277,7 @@ def main():
   except getattr(gspread, "WorksheetNotFound", Exception):
     sheet = spreadsheet.add_worksheet(title=TAB_NAME, rows=200, cols=8)
 
-  today_date = datetime.now(IST).date()
+  today_date, is_override = resolve_target_date(os.environ.get("TARGET_DATE"))
   today_iso = today_date.strftime("%Y-%m-%d")
   run_ts = format_run_timestamp()
 
@@ -305,7 +320,13 @@ def main():
   if cache_dirty:
     save_funds_cache(cache_sheet, all_cache_entries)
 
-  upsert_current_week_rows(spreadsheet, sheet, today_date, new_rows)
+  upsert_current_week_rows(
+      spreadsheet,
+      sheet,
+      today_date,
+      new_rows,
+      prune_older_weeks=not is_override,
+  )
   print(
       f"Logged {len(new_rows)} common symbol(s) for {today_iso} in {TAB_NAME} "
       f"(symbols={common_symbols})."

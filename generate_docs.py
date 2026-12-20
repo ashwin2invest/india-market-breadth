@@ -225,7 +225,7 @@ html = f"""<!DOCTYPE html>
   </div>
   <div class="card">
     <h2>9. Daily Triple-Confluence Scanner (<code>IND-Gap-EP-MOM</code> Tab)</h2>
-    <p>Runs at 15:05 IST (Mon&ndash;Fri) via <code>fetch_gap_ep_mom.py</code>, finding stocks present on the same day across all three tabs (<code>IND-EP-2B &cap; IND-Gappers &cap; IND-MOM-Bursts</code>). Retains current ISO week rows only (upserts today, prunes prior weeks).</p>
+    <p>Runs at 15:05 IST (Mon&ndash;Fri) via <code>fetch_gap_ep_mom.py</code>, finding stocks present on the same day across all three tabs (<code>IND-EP-2B &cap; IND-Gappers &cap; IND-MOM-Bursts</code>). Retains current ISO week rows only (upserts today, prunes prior weeks), and supports an optional manual <code>target_date</code> input for testing past dates without disturbing current-week rows.</p>
     <ul>
       <li><strong>Columns:</strong> <code>Symbol | Volume | Funds | Run Time (IST / CET) | Date</code></li>
       <li><strong>Volume:</strong> Batched TradingView <code>india/scan</code> query across all matched tickers</li>

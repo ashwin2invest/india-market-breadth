@@ -99,7 +99,7 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
   3. After Friday's entry of Week 3 (or if a 4th week begins), deletes Week 1's columns via `deleteDimension`, keeping the latest 2 weeks.
 
 - **Current-Week Upsert & Weekly Pruning (`IND-Gap-EP-MOM` via `fetch_gap_ep_mom.py`)**:
-  1. Reads `A2:E` and filters out any rows matching today's date (for same-day replacement) or any ISO week older than the current ISO week.
+  1. Reads `A2:E` and filters out any rows matching today's date (for same-day replacement) or any ISO week older than the current ISO week (cross-week pruning is skipped when `TARGET_DATE` is explicitly supplied for manual past-date testing).
   2. Appends today's triple-confluence matches `[Symbol, Volume, Funds, Run Time, Date]` and rewrites `A1:E` cleanly.
 
 - **Append Behavior (`IND-Gappers` via `fetch_gappers.py`)**:
@@ -114,7 +114,7 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
 | `.github/workflows/morning_gappers.yml` | Morning India Pre-Market Gappers | `cron: '30 8 * * 1-5'` (08:30 UTC / 14:00 IST, Mon–Fri), `workflow_dispatch` | `fetch_gappers.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
 | `.github/workflows/watchlist_email.yml` | Daily TradingView Watchlist Email | `cron: '30 9 * * 1-5'` (09:30 UTC / 15:00 IST, Mon–Fri), `workflow_dispatch` | `send_watchlist_email.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` |
 | `.github/workflows/ind_mom_bursts.yml` | Fetch IND MOM Bursts 10-20 Per | `cron: '30 9 * * 1-5'` (09:30 UTC / 15:00 IST, Mon–Fri), `workflow_dispatch` | `fetch_IND_MOM_bursts.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
-| `.github/workflows/gap_ep_mom.yml` | IND Gap EP MOM Confluence | `cron: '35 9 * * 1-5'` (09:35 UTC / 15:05 IST, Mon–Fri), `workflow_dispatch` | `fetch_gap_ep_mom.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
+| `.github/workflows/gap_ep_mom.yml` | IND Gap EP MOM Confluence | `cron: '35 9 * * 1-5'` (09:35 UTC / 15:05 IST, Mon–Fri), `workflow_dispatch` (optional `target_date`) | `fetch_gap_ep_mom.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
 | `.github/workflows/daily_run.yml` | Daily TradingView Breadth Logger | `cron: '20 9 * * 1-5'` (09:20 UTC / 14:50 IST, Mon–Fri)<br>`cron: '15 10 * * 1-5'` (10:15 UTC / 15:45 IST, Mon–Fri)<br>`cron: '15 21 * * 1-5'` (21:15 UTC / 16:15 EST / 17:15 EDT, Mon–Fri)<br>`workflow_dispatch` | **09:20 UTC or manual:** `fetch_ep_2b.py`<br>**10:15 UTC or manual:** `fetch_breadth.py`, `fetch_ind_10_percent.py`<br>**21:15 UTC or manual:** `fetch_us_breadth.py`, `fetch_us_20_percent.py` | `GSHEET_ID`, `GCP_CREDENTIALS` |
 | `.github/workflows/update_docs.yml` | Auto-Update GitHub Pages Documentation | `push` to `main` modifying `*.py`, `.github/workflows/*.yml`, or `generate_docs.py`; `workflow_dispatch` | `generate_docs.py` -> deploys `docs/` to GitHub Pages | GitHub Pages permissions (`pages: write`, `id-token: write`) |
 
