@@ -89,7 +89,7 @@ mom_crons = extract_crons(mom_yml)
 confluence_crons = extract_crons(confluence_yml)
 confluence_ai_model = extract_model(confluence_code)
 cache_ttl_match = re.search(r"CACHE_TTL_DAYS\s*=\s*(\d+)", confluence_code)
-cache_ttl_days = cache_ttl_match.group(1) if cache_ttl_match else "30"
+cache_ttl_days = cache_ttl_match.group(1) if cache_ttl_match else "15"
 lookback_match = re.search(r"LOOKBACK_COUNT\s*=\s*(\d+)", watchlist_code)
 watchlist_lookback = lookback_match.group(1) if lookback_match else "5"
 

@@ -11,7 +11,7 @@ from time_utils import IST, format_run_timestamp
 
 TAB_NAME = "IND-Gap-EP-MOM"
 CACHE_TAB_NAME = "_Funds_Cache"
-CACHE_TTL_DAYS = 30
+CACHE_TTL_DAYS = 15
 HEADERS_ROW = ["Symbol", "Scans", "Volume", "Funds", "Run Time (IST / CET)", "Date"]
 
 
