@@ -104,6 +104,8 @@ rev_val_90d = (
     if rev_val_90d_match
     else "100,000,000"
 )
+rev_funds_match = re.search(r"MIN_FUNDS_FOR_CATALYST\s*=\s*(\d+)", rev_code)
+rev_min_funds = rev_funds_match.group(1) if rev_funds_match else "70"
 rev_ai_model = extract_model(rev_code)
 lookback_match = re.search(r"LOOKBACK_COUNT\s*=\s*(\d+)", watchlist_code)
 watchlist_lookback = lookback_match.group(1) if lookback_match else "5"
@@ -262,7 +264,7 @@ html = f"""<!DOCTYPE html>
       <li><strong>Intraday Tightness (<code>Chg from open</code>):</strong> <code>-1% to 1%</code></li>
       <li><strong>90D Turnover (<code>Price &times; avg vol, 90D</code>):</strong> <code>&gt; {rev_val_90d} INR</code></li>
       <li><strong>Minimum Market Cap:</strong> <code>&ge; {rev_mcap} INR</code></li>
-      <li><strong>Funds &amp; AI Pullback Catalyst:</strong> Shares <code>{cache_ttl_days}</code>-day <code>_Funds_Cache</code> (via <code>funds_helper.py</code>) and summarizes each pullback driver (&le;50&ndash;70 words) with <code>{rev_ai_model}</code> + Google Search Grounding</li>
+      <li><strong>Funds &amp; AI Pullback Catalyst:</strong> Shares <code>{cache_ttl_days}</code>-day <code>_Funds_Cache</code> (via <code>funds_helper.py</code>) to resolve institutional fund counts first, then summarizes each pullback driver (&le;50&ndash;70 words) with <code>{rev_ai_model}</code> + Google Search Grounding only for stocks with <code>Funds &gt; {rev_min_funds}</code> (leaving <code>Catalyst</code> blank for all remaining stocks)</li>
     </ul>
   </div>
 </body>

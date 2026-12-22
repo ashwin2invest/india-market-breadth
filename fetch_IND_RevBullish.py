@@ -15,6 +15,7 @@ COLS_PER_DAY = 3
 MAX_SCAN_ROWS = 250
 MAX_DATA_ROWS = 120  # Row 1 Date + Row 2 Subheaders + matching rows
 MIN_DOLLAR_VOL_90D = 100_000_000
+MIN_FUNDS_FOR_CATALYST = 70
 
 
 def parse_dmy_date(text):
@@ -298,6 +299,27 @@ def sort_rows_by_funds_desc(rows_data):
   )
 
 
+def build_rows_data(
+    scan_items, funds_map, cached_catalysts, today_str, ai_client=None
+):
+  """Assemble [Symbol, Funds, Catalyst] rows, fetching catalysts only if Funds > threshold."""
+  rows_data = []
+  for item in scan_items:
+    sym = item["symbol"]
+    funds_val = funds_map.get(sym, "N/A")
+    if isinstance(funds_val, int) and funds_val > MIN_FUNDS_FOR_CATALYST:
+      catalyst = cached_catalysts.get(sym)
+      if not catalyst:
+        if ai_client is None:
+          ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+        catalyst = research_pullback_catalyst(ai_client, item, today_str)
+        time.sleep(2)
+    else:
+      catalyst = ""
+    rows_data.append([sym, funds_val, catalyst])
+  return rows_data
+
+
 def main():
   creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
   gc = gspread.service_account_from_dict(creds_dict)
@@ -334,17 +356,9 @@ def main():
   # Reuse 15-day _Funds_Cache + ai_client across funds & catalyst lookups
   funds_map, ai_client = resolve_funds_map(spreadsheet, symbols, today_date)
 
-  rows_data = []
-  for item in scan_items:
-    sym = item["symbol"]
-    catalyst = cached_catalysts.get(sym)
-    if not catalyst:
-      if ai_client is None:
-        ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-      catalyst = research_pullback_catalyst(ai_client, item, today_str)
-      time.sleep(2)
-    rows_data.append([sym, funds_map.get(sym, "N/A"), catalyst])
-
+  rows_data = build_rows_data(
+      scan_items, funds_map, cached_catalysts, today_str, ai_client=ai_client
+  )
   rows_data = sort_rows_by_funds_desc(rows_data)
   upsert_today_block(spreadsheet, sheet, blocks, today_str, rows_data)
 
