@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install libraries
-        run: pip install requests gspread
+        run: pip install requests gspread google-genai
 
       - name: Fetch India Breadth (Scheduled 10:15 UTC or Manual)
         if: github.event.schedule == '15 10 * * 1-5' || github.event_name == 'workflow_dispatch'
@@ -33,6 +33,7 @@ jobs:
         env:
           GSHEET_ID: ${{ secrets.GSHEET_ID }}
           GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python fetch_ep_2b.py
 
       - name: Fetch India 10% Weekly Movers (Scheduled 10:15 UTC or Manual)

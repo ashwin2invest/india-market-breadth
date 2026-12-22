@@ -66,6 +66,7 @@ ep_price = extract_number(ep_code, "close", "10")
 ep_mcap = extract_number(ep_code, "market_cap_basic", "5,000,000,000")
 ep_open_chg = extract_number(ep_code, "change_from_open", "2.5")
 ep_val = extract_number(ep_code, "Value.Traded", "700,000,000")
+ep_ai_model = extract_model(ep_code)
 
 ind10_price = extract_number(ind10_code, "close", "10")
 ind10_vol_1w = extract_number(ind10_code, "volume|1W", "100,000")
@@ -171,13 +172,14 @@ html = f"""<!DOCTYPE html>
 
   <div class="card">
     <h2>4. End-of-Day Episodic Pivot Scanner (<code>IND-EP-2B</code> Tab)</h2>
-    <p>Executed at 14:50 IST by <code>fetch_ep_2b.py</code>, writing each trading date into two adjacent columns (<code>Symbol</code> | <code>Industry</code>, with the date in Row 1 of the Symbol column and the <code>IST / CET(CEST)</code> run timestamp in Row 1 of the Industry column), grouped &amp; sorted alphabetically by <code>Industry</code> (then <code>Symbol</code>). Retains the latest 5 ISO weeks, highlights each week with a distinct light pastel color, and renders a horizontal bar chart of Industry occurrences (ordered highest to lowest, with counts labeled on each bar) underneath each week.</p>
+    <p>Executed at 14:50 IST by <code>fetch_ep_2b.py</code>, writing each trading date into three adjacent columns (<code>Symbol</code> | <code>Industry</code> | <code>Catalyst</code>, with Row 1 = <code>YYYY-MM-DD | Run Time | Catalyst</code>), grouped &amp; sorted alphabetically by <code>Industry</code> (then <code>Symbol</code>). Reuses recent short catalysts from <code>IND-Gappers</code>/<code>IND-MOM-Bursts</code> to save tokens, retains the latest 5 ISO weeks, highlights each week with a distinct light pastel color, and renders a horizontal bar chart of Industry occurrences beneath each week.</p>
     <ul>
       <li><strong>Exchange &amp; Asset Type:</strong> <code>NSE</code> (<code>stock</code> only &mdash; ETFs excluded)</li>
       <li><strong>Minimum Price:</strong> <code>&gt; {ep_price} INR</code></li>
       <li><strong>Minimum Market Cap:</strong> <code>&gt; {ep_mcap} INR</code></li>
       <li><strong>Minimum Change From Open:</strong> <code>&gt; {ep_open_chg}%</code></li>
       <li><strong>Minimum Daily Turnover (<code>Price &times; Vol</code>):</strong> <code>&gt; {ep_val} INR</code></li>
+      <li><strong>AI Research Model:</strong> <code>{ep_ai_model}</code> with Google Search Grounding (concise &le; 60&ndash;80 word catalyst)</li>
     </ul>
   </div>
 

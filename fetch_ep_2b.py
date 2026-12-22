@@ -2,15 +2,20 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 import json
 import os
+import time
+from google import genai
+from google.genai import types
 import gspread
 from gspread.utils import rowcol_to_a1
 import requests
 from time_utils import format_run_timestamp
 
 TAB_NAME = "IND-EP-2B"
+COLS_PER_DAY = 3
 MAX_DATA_ROWS = 101  # Row 1 header + up to 100 symbols (rows 2..101)
 SUMMARY_HEADER_ROW = 250  # 1-based row for weekly bar-chart helper tables
 RETENTION_WEEKS = 5
+MAX_REUSED_CATALYST_WORDS = 80
 
 # 5 soft light pastel fills rotated deterministically by week index
 WEEK_ANCHOR_MONDAY = date(2026, 1, 5)
@@ -66,17 +71,27 @@ def parse_existing_blocks(all_values):
     next_col = (
         date_positions[i + 1][0] if i + 1 < len(date_positions) else None
     )
-    if next_col == start_col + 1:
-      width = 1  # Legacy 1-column layout
-    elif next_col is not None:
-      width = 2
+    if next_col is not None:
+      width = min(COLS_PER_DAY, max(1, next_col - start_col))
     else:
-      # Trailing column: check if start_col + 1 already contains industry values
-      has_adjacent_industry = any(
+      has_col2 = (
+          start_col + 2 < len(header) and header[start_col + 2].strip() != ""
+      ) or any(
+          start_col + 2 < len(r) and r[start_col + 2].strip()
+          for r in all_values[1:MAX_DATA_ROWS]
+      )
+      has_col1 = (
+          start_col + 1 < len(header) and header[start_col + 1].strip() != ""
+      ) or any(
           start_col + 1 < len(r) and r[start_col + 1].strip()
           for r in all_values[1:MAX_DATA_ROWS]
       )
-      width = 2 if has_adjacent_industry or len(header) > start_col + 1 else 1
+      if has_col2:
+        width = 3
+      elif has_col1:
+        width = 2
+      else:
+        width = 1
     blocks.append({
         "start_col": start_col,
         "width": width,
@@ -87,7 +102,7 @@ def parse_existing_blocks(all_values):
 
 
 def fetch_ep_2b_items():
-  """Query TradingView India scanner and return [(symbol, industry), ...] sorted by industry."""
+  """Query TradingView India scanner and return dicts sorted by industry."""
   # Filters: NSE, Stocks only, Price > 10 INR, Mkt cap > 5B INR, Chg from open > 2.5%, Price * vol > 700M INR
   tv_url = "https://scanner.tradingview.com/india/scan"
   headers = {"User-Agent": "Mozilla/5.0"}
@@ -106,7 +121,7 @@ def fetch_ep_2b_items():
       ],
       "options": {"lang": "en"},
       "symbols": {"query": {"types": ["stock"]}, "tickers": []},
-      "columns": ["name", "industry", "Value.Traded"],
+      "columns": ["name", "description", "industry", "change", "Value.Traded"],
       "sort": {"sortBy": "Value.Traded", "sortOrder": "desc"},
       "range": [0, 100],
   }
@@ -115,13 +130,115 @@ def fetch_ep_2b_items():
   resp.raise_for_status()
   items = resp.json().get("data", [])
 
-  parsed = [
-      (item["d"][0].strip(), (item["d"][1] or "N/A").strip())
-      for item in items
-      if item.get("d") and item["d"][0]
-  ]
-  parsed.sort(key=lambda pair: (pair[1].lower(), pair[0]))
+  parsed = []
+  for item in items:
+    d = item.get("d", [])
+    if not d or not d[0]:
+      continue
+    sym = str(d[0]).strip()
+    parsed.append({
+        "symbol": sym,
+        "company_name": (d[1] or sym).strip(),
+        "industry": (d[2] or "N/A").strip(),
+        "chg_pct": round(d[3], 2) if d[3] is not None else 0.0,
+    })
+  parsed.sort(key=lambda item: (item["industry"].lower(), item["symbol"]))
   return parsed
+
+
+def _is_reusable_catalyst(text):
+  """Check that a cached catalyst succeeded and respects the <= 80-word cap."""
+  s = (text or "").strip()
+  return (
+      bool(s)
+      and not s.startswith("Catalyst lookup failed:")
+      and len(s.split()) <= MAX_REUSED_CATALYST_WORDS
+  )
+
+
+def build_catalyst_lookup(spreadsheet, ep_all_values, ep_blocks, today_date):
+  """Collect short reusable catalysts from today's EP run, IND-Gappers, and IND-MOM-Bursts."""
+  lookup = {}
+  today_iso = today_date.strftime("%Y-%m-%d")
+
+  # 1. Lowest priority: latest 2 columns in IND-MOM-Bursts
+  try:
+    mom_rows = spreadsheet.worksheet("IND-MOM-Bursts").get_all_values()
+    if mom_rows:
+      mom_date_cols = [
+          idx
+          for idx, val in enumerate(mom_rows[0])
+          if "/" in val and len(val.strip()) == 10
+      ][-2:]
+      for col_idx in mom_date_cols:
+        for row in mom_rows[2:60]:
+          if col_idx + 2 < len(row):
+            sym = row[col_idx].strip()
+            cat = row[col_idx + 2].strip()
+            if sym and _is_reusable_catalyst(cat):
+              lookup[sym] = cat
+  except getattr(gspread, "WorksheetNotFound", Exception):
+    pass
+
+  # 2. Higher priority: recent entries from IND-Gappers (today or yesterday)
+  recent_dates = {
+      today_iso,
+      (today_date - timedelta(days=1)).strftime("%Y-%m-%d"),
+  }
+  try:
+    gap_rows = spreadsheet.worksheet("IND-Gappers").get_all_values()
+    for row in reversed(gap_rows[1:]):
+      if len(row) >= 7 and row[0].strip() in recent_dates:
+        sym = row[1].strip()
+        cat = row[6].strip()
+        if sym and _is_reusable_catalyst(cat):
+          lookup[sym] = cat
+  except getattr(gspread, "WorksheetNotFound", Exception):
+    pass
+
+  # 3. Highest priority: today's already-researched 3-col block in IND-EP-2B
+  today_block = next(
+      (b for b in ep_blocks if b["date_str"] == today_iso and b["width"] >= 3),
+      None,
+  )
+  if today_block is not None:
+    c_sym = today_block["start_col"]
+    c_cat = c_sym + 2
+    for row in ep_all_values[1:MAX_DATA_ROWS]:
+      if c_cat < len(row):
+        sym = row[c_sym].strip()
+        cat = row[c_cat].strip()
+        if sym and _is_reusable_catalyst(cat):
+          lookup[sym] = cat
+
+  return lookup
+
+
+def research_ep_catalyst(ai_client, item, today_str):
+  """Summarize main catalyst for high-volume price move in <= 60-80 words."""
+  symbol = item["symbol"]
+  company_name = item["company_name"]
+  chg_pct = item["chg_pct"]
+  prompt = (
+      f"Identify the main catalyst behind Indian NSE stock {symbol} "
+      f"({company_name}) moving +{chg_pct:.2f}% on heavy volume around "
+      f"{today_str}. Write ONLY 1 to 2 ultra-concise plain-prose sentences "
+      "(strictly 35 to 65 words max; shorter is better) highlighting only the "
+      "main trigger and key figure. No headings, bullets, or labels."
+  )
+  try:
+    response = ai_client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            tools=[types.Tool(google_search=types.GoogleSearch())],
+            temperature=0.2,
+            max_output_tokens=140,
+        ),
+    )
+    return (response.text or "").strip() or "No catalyst summary returned."
+  except Exception as exc:
+    return f"Catalyst lookup failed: {exc}"
 
 
 def prune_old_weeks(spreadsheet, sheet, blocks, today_date):
@@ -176,19 +293,17 @@ def prune_old_weeks(spreadsheet, sheet, blocks, today_date):
   return True
 
 
-def upsert_today_columns(spreadsheet, sheet, blocks, today_str, parsed_items):
-  """Write today's Date header + [Symbol, Industry] pairs into two adjacent columns."""
+def upsert_today_columns(spreadsheet, sheet, blocks, today_str, rows_data):
+  """Write today's header + [Symbol, Industry, Catalyst] into three adjacent columns."""
   existing_today = next(
       (b for b in blocks if b["date_str"] == today_str), None
   )
 
   if existing_today is not None:
     target_col = existing_today["start_col"]
-    if existing_today["width"] == 1:
-      # Insert an adjacent column if a legacy 1-col today block has data to its right
-      has_block_after = any(
-          b["start_col"] > target_col for b in blocks
-      )
+    if existing_today["width"] < COLS_PER_DAY:
+      needed = COLS_PER_DAY - existing_today["width"]
+      has_block_after = any(b["start_col"] > target_col for b in blocks)
       if has_block_after:
         spreadsheet.batch_update({
             "requests": [{
@@ -196,8 +311,8 @@ def upsert_today_columns(spreadsheet, sheet, blocks, today_str, parsed_items):
                     "range": {
                         "sheetId": sheet.id,
                         "dimension": "COLUMNS",
-                        "startIndex": target_col + 1,
-                        "endIndex": target_col + 2,
+                        "startIndex": target_col + existing_today["width"],
+                        "endIndex": target_col + COLS_PER_DAY,
                     },
                     "inheritFromBefore": False,
                 }
@@ -211,27 +326,61 @@ def upsert_today_columns(spreadsheet, sheet, blocks, today_str, parsed_items):
       target_col = 0
 
   # Ensure sheet has enough columns and rows
-  if target_col + 2 > sheet.col_count:
-    sheet.add_cols(target_col + 2 - sheet.col_count + 4)
+  if target_col + COLS_PER_DAY > sheet.col_count:
+    sheet.add_cols(target_col + COLS_PER_DAY - sheet.col_count + 6)
   if sheet.row_count < 350:
     sheet.add_rows(350 - sheet.row_count)
 
   c1 = col_letter(target_col)
-  c2 = col_letter(target_col + 1)
-  sheet.batch_clear([f"{c1}1:{c2}{MAX_DATA_ROWS}"])
+  c3 = col_letter(target_col + 2)
+  sheet.batch_clear([f"{c1}1:{c3}{MAX_DATA_ROWS}"])
 
-  grid_values = [[today_str, format_run_timestamp()]] + [
-      [sym, ind] for sym, ind in parsed_items
-  ]
+  grid_values = [[today_str, format_run_timestamp(), "Catalyst"]] + rows_data
   end_row = len(grid_values)
   sheet.update(
-      range_name=f"{c1}1:{c2}{end_row}",
+      range_name=f"{c1}1:{c3}{end_row}",
       values=grid_values,
       value_input_option="USER_ENTERED",
   )
+
+  # Wrap Catalyst column text and widen it for readability
+  spreadsheet.batch_update({
+      "requests": [
+          {
+              "repeatCell": {
+                  "range": {
+                      "sheetId": sheet.id,
+                      "startRowIndex": 1,
+                      "endRowIndex": max(end_row, 2),
+                      "startColumnIndex": target_col + 2,
+                      "endColumnIndex": target_col + 3,
+                  },
+                  "cell": {
+                      "userEnteredFormat": {
+                          "wrapStrategy": "WRAP",
+                          "verticalAlignment": "BOTTOM",
+                      }
+                  },
+                  "fields": "userEnteredFormat(wrapStrategy,verticalAlignment)",
+              }
+          },
+          {
+              "updateDimensionProperties": {
+                  "range": {
+                      "sheetId": sheet.id,
+                      "dimension": "COLUMNS",
+                      "startIndex": target_col + 2,
+                      "endIndex": target_col + 3,
+                  },
+                  "properties": {"pixelSize": 380},
+                  "fields": "pixelSize",
+              }
+          },
+      ]
+  })
   print(
-      f"Logged {len(parsed_items)} IND-EP-2B symbols+industries into "
-      f"columns {c1}:{c2} ({today_str})."
+      f"Logged {len(rows_data)} IND-EP-2B symbols+industries+catalysts into "
+      f"columns {c1}:{c3} ({today_str})."
   )
 
 
@@ -485,7 +634,30 @@ def main():
     all_values = sheet.get_all_values()
     blocks = parse_existing_blocks(all_values)
 
-  upsert_today_columns(spreadsheet, sheet, blocks, today_str, parsed_items)
+  catalyst_lookup = build_catalyst_lookup(
+      spreadsheet, all_values, blocks, today_date
+  )
+  ai_client = None
+  rows_data = []
+  reused_count = 0
+
+  for item in parsed_items:
+    sym = item["symbol"]
+    catalyst = catalyst_lookup.get(sym)
+    if catalyst:
+      reused_count += 1
+    else:
+      if ai_client is None:
+        ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+      catalyst = research_ep_catalyst(ai_client, item, today_str)
+      time.sleep(2)
+    rows_data.append([sym, item["industry"], catalyst])
+
+  print(
+      f"Prepared {len(rows_data)} catalysts "
+      f"({reused_count} reused, {len(rows_data) - reused_count} queried via Gemini)."
+  )
+  upsert_today_columns(spreadsheet, sheet, blocks, today_str, rows_data)
   apply_weekly_colors_and_bar_charts(spreadsheet, sheet)
 
 
