@@ -71,6 +71,18 @@ def extract_ind_mom_bursts_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
   )
 
 
+def extract_ind_rev_bullish_symbols(spreadsheet, num_cols=LOOKBACK_COUNT):
+  """Extract unique symbols from the latest N date columns in IND-RevBullish."""
+  return extract_column_tab_symbols(
+      spreadsheet,
+      tab_name="IND-RevBullish",
+      date_pattern=r"\d{2}/\d{2}/\d{4}",
+      data_start_row=2,
+      data_end_row=120,
+      num_cols=num_cols,
+  )
+
+
 def _parse_date_sort_key(text):
   """Parse YYYY-MM-DD or DD/MM/YYYY for chronological date sorting."""
   s = (text or "").strip()
@@ -117,15 +129,22 @@ def extract_gappers_symbols(spreadsheet, num_dates=LOOKBACK_COUNT):
   return symbols
 
 
-def format_email_body(ep_symbols, gapper_symbols, mom_bursts_symbols=None):
+def format_email_body(
+    ep_symbols,
+    gapper_symbols,
+    mom_bursts_symbols=None,
+    rev_bullish_symbols=None,
+):
   """Format comma-separated symbol lists under tab headings."""
   ep_line = ", ".join(ep_symbols) if ep_symbols else "None"
   gapper_line = ", ".join(gapper_symbols) if gapper_symbols else "None"
   mom_line = ", ".join(mom_bursts_symbols) if mom_bursts_symbols else "None"
+  rev_line = ", ".join(rev_bullish_symbols) if rev_bullish_symbols else "None"
   return (
       f"IND-EP-2B\n{ep_line}\n\n"
       f"IND-Gappers\n{gapper_line}\n\n"
-      f"IND-MOM-Bursts\n{mom_line}\n"
+      f"IND-MOM-Bursts\n{mom_line}\n\n"
+      f"IND-RevBullish\n{rev_line}\n"
   )
 
 
@@ -168,20 +187,21 @@ def main():
   ep_symbols = extract_ind_ep_2b_symbols(spreadsheet)
   gapper_symbols = extract_gappers_symbols(spreadsheet)
   mom_symbols = extract_ind_mom_bursts_symbols(spreadsheet)
+  rev_symbols = extract_ind_rev_bullish_symbols(spreadsheet)
 
   ist = timezone(timedelta(hours=5, minutes=30))
   today_str = datetime.now(ist).strftime("%Y-%m-%d")
 
-  body = format_email_body(ep_symbols, gapper_symbols, mom_symbols)
+  body = format_email_body(ep_symbols, gapper_symbols, mom_symbols, rev_symbols)
   subject = (
       f"TradingView Watchlist ({today_str}) - "
-      "IND-EP-2B, IND-Gappers & IND-MOM-Bursts"
+      "IND-EP-2B, IND-Gappers, IND-MOM-Bursts & IND-RevBullish"
   )
   send_email(subject, body)
   print(
       f"Sent watchlist email ({len(ep_symbols)} IND-EP-2B, "
-      f"{len(gapper_symbols)} IND-Gappers, {len(mom_symbols)} IND-MOM-Bursts) "
-      f"for {today_str}."
+      f"{len(gapper_symbols)} IND-Gappers, {len(mom_symbols)} IND-MOM-Bursts, "
+      f"{len(rev_symbols)} IND-RevBullish) for {today_str}."
   )
 
 

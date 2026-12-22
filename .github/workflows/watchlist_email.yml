@@ -2,8 +2,8 @@ name: Daily TradingView Watchlist Email
 
 on:
   schedule:
-    # 09:30 UTC = 15:00 IST / 3:00 PM IST (Monday - Friday)
-    - cron: '30 9 * * 1-5'
+    # 09:45 UTC = 15:15 IST / 3:15 PM IST (Monday - Friday)
+    - cron: '45 9 * * 1-5'
   workflow_dispatch:
 
 jobs:

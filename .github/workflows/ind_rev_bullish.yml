@@ -1,0 +1,24 @@
+name: Fetch IND RevBullish
+
+on:
+  schedule:
+    # 09:40 UTC = 15:10 IST / 3:10 PM IST (Monday - Friday)
+    - cron: '40 9 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  fetch-rev-bullish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install libraries
+        run: pip install requests gspread google-genai
+      - name: Scan Pullbacks and Research Funds & Catalysts
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python fetch_IND_RevBullish.py

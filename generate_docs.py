@@ -48,6 +48,9 @@ mom_yml = read_file(".github/workflows/ind_mom_bursts.yml")
 mom_code = read_file("fetch_IND_MOM_bursts.py")
 confluence_yml = read_file(".github/workflows/gap_ep_mom.yml")
 confluence_code = read_file("fetch_gap_ep_mom.py")
+funds_code = read_file("funds_helper.py")
+rev_yml = read_file(".github/workflows/ind_rev_bullish.yml")
+rev_code = read_file("fetch_IND_RevBullish.py")
 
 in_price = extract_number(india_code, "close", "10")
 in_mcap = extract_number(india_code, "market_cap_basic", "5,000,000,000")
@@ -88,9 +91,20 @@ morning_crons = extract_crons(gappers_yml)
 watchlist_crons = extract_crons(watchlist_yml)
 mom_crons = extract_crons(mom_yml)
 confluence_crons = extract_crons(confluence_yml)
-confluence_ai_model = extract_model(confluence_code)
-cache_ttl_match = re.search(r"CACHE_TTL_DAYS\s*=\s*(\d+)", confluence_code)
+confluence_ai_model = extract_model(funds_code or confluence_code)
+cache_ttl_match = re.search(r"CACHE_TTL_DAYS\s*=\s*(\d+)", funds_code or confluence_code)
 cache_ttl_days = cache_ttl_match.group(1) if cache_ttl_match else "15"
+rev_crons = extract_crons(rev_yml)
+rev_price = extract_number(rev_code, "close", "20")
+rev_adr = extract_number(rev_code, "ADRP", "2")
+rev_mcap = extract_number(rev_code, "market_cap_basic", "10,000,000,000")
+rev_val_90d_match = re.search(r"MIN_DOLLAR_VOL_90D\s*=\s*([0-9_]+)", rev_code)
+rev_val_90d = (
+    f"{int(rev_val_90d_match.group(1).replace('_', '')):,}"
+    if rev_val_90d_match
+    else "100,000,000"
+)
+rev_ai_model = extract_model(rev_code)
 lookback_match = re.search(r"LOOKBACK_COUNT\s*=\s*(\d+)", watchlist_code)
 watchlist_lookback = lookback_match.group(1) if lookback_match else "5"
 
@@ -132,9 +146,10 @@ html = f"""<!DOCTYPE html>
       <tbody>
         <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '30 8 * * 1-5'}</code></td><td><strong>14:00 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>IND-Gappers</code> tab</td></tr>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '20 9 * * 1-5'}</code></td><td><strong>14:50 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols &amp; Industry bars into <code>IND-EP-2B</code> tab</td></tr>
-        <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code>, <code>IND-Gappers</code> &amp; <code>IND-MOM-Bursts</code></td></tr>
         <tr><td><strong>Fetch IND MOM Bursts 10-20 Per</strong></td><td><code>ind_mom_bursts.yml</code></td><td><code>{mom_crons[0] if mom_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 10&ndash;20% 1W momentum bursts &amp; AI catalysts to <code>IND-MOM-Bursts</code> tab</td></tr>
         <tr><td><strong>IND Gap EP MOM Confluence</strong></td><td><code>gap_ep_mom.yml</code></td><td><code>{confluence_crons[0] if confluence_crons else '35 9 * * 1-5'}</code></td><td><strong>15:05 IST</strong> (Mon&ndash;Fri)</td><td>Logs stocks in &ge;2 of 3 scans (<code>IND-EP-2B</code>, <code>IND-Gappers</code>, <code>IND-MOM-Bursts</code>) with TV volume &amp; MF+FII fund counts to <code>IND-Gap-EP-MOM</code></td></tr>
+        <tr><td><strong>Fetch IND RevBullish</strong></td><td><code>ind_rev_bullish.yml</code></td><td><code>{rev_crons[0] if rev_crons else '40 9 * * 1-5'}</code></td><td><strong>15:10 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE bullish pullback setups (&minus;5% to &minus;20% 1W) sorted by MF+FII Funds desc &amp; AI pullback catalysts to <code>IND-RevBullish</code> tab (current ISO week only)</td></tr>
+        <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '45 9 * * 1-5'}</code></td><td><strong>15:15 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code>, <code>IND-Gappers</code>, <code>IND-MOM-Bursts</code> &amp; <code>IND-RevBullish</code></td></tr>
         <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>IND-Data</code> tab</td></tr>
         <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>IND-Study-10Per</code> tab</td></tr>
         <tr><td><strong>US Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[2] if len(daily_crons) > 2 else '15 21 * * 1-5'}</code></td><td><strong>16:15 EST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NYSE/NASDAQ breadth metrics to <code>US-Data</code> tab</td></tr>
@@ -206,11 +221,12 @@ html = f"""<!DOCTYPE html>
   </div>
   <div class="card">
     <h2>7. Daily Watchlist Email (<code>send_watchlist_email.py</code>)</h2>
-    <p>Runs at 15:00 IST (Mon&ndash;Fri) via Gmail SMTP and emails comma-separated bare symbols for direct TradingView watchlist import:</p>
+    <p>Runs at 15:15 IST (Mon&ndash;Fri) via Gmail SMTP and emails comma-separated bare symbols for direct TradingView watchlist import:</p>
     <ul>
       <li><strong><code>IND-EP-2B</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> non-empty date columns (newest column first).</li>
       <li><strong><code>IND-Gappers</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> unique dates in Column A (reading tickers from Column B).</li>
       <li><strong><code>IND-MOM-Bursts</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> <code>DD/MM/YYYY</code> date columns (newest column first).</li>
+      <li><strong><code>IND-RevBullish</code>:</strong> Deduplicates symbols across the latest <code>{watchlist_lookback}</code> <code>DD/MM/YYYY</code> date columns (newest column first).</li>
     </ul>
   </div>
   <div class="card">
@@ -233,6 +249,20 @@ html = f"""<!DOCTYPE html>
       <li><strong>Columns:</strong> <code>Symbol | Scans | Volume | Funds | Run Time (IST / CET) | Date</code></li>
       <li><strong>Volume:</strong> Batched TradingView <code>india/scan</code> query across all matched tickers</li>
       <li><strong>Funds (MF + FII/FPI):</strong> <code>{confluence_ai_model}</code> with Google Search Grounding, cached for <code>{cache_ttl_days}</code> days in hidden tab <code>_Funds_Cache</code></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>10. NSE RevBullish Pullback Scanner (<code>IND-RevBullish</code> Tab)</h2>
+    <p>Runs at 15:10 IST (Mon&ndash;Fri) via <code>fetch_IND_RevBullish.py</code>, writing 3 columns per date (Row 1 = <code>DD/MM/YYYY</code> + <code>IST / CET(CEST)</code> run timestamp in Cell 2, Row 2 = <code>Symbol | Funds | Catalyst</code>, sorted by <code>Funds</code> descending then <code>Symbol</code> A&ndash;Z). Retains <strong>1 week only</strong> (current ISO week; prior weeks are pruned automatically when a new week begins) and replaces today&rsquo;s block on same-day re-runs.</p>
+    <ul>
+      <li><strong>Exchange:</strong> <code>NSE</code></li>
+      <li><strong>Minimum Price:</strong> <code>&gt; {rev_price} INR</code></li>
+      <li><strong>Minimum ADR % (<code>ADRP</code>):</strong> <code>&ge; {rev_adr}%</code></li>
+      <li><strong>Weekly Pullback (<code>Perf, 1W</code>):</strong> <code>-20% to -5%</code></li>
+      <li><strong>Intraday Tightness (<code>Chg from open</code>):</strong> <code>-1% to 1%</code></li>
+      <li><strong>90D Turnover (<code>Price &times; avg vol, 90D</code>):</strong> <code>&gt; {rev_val_90d} INR</code></li>
+      <li><strong>Minimum Market Cap:</strong> <code>&ge; {rev_mcap} INR</code></li>
+      <li><strong>Funds &amp; AI Pullback Catalyst:</strong> Shares <code>{cache_ttl_days}</code>-day <code>_Funds_Cache</code> (via <code>funds_helper.py</code>) and summarizes each pullback driver (&le;50&ndash;70 words) with <code>{rev_ai_model}</code> + Google Search Grounding</li>
     </ul>
   </div>
 </body>

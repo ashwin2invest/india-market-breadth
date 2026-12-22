@@ -1,29 +1,17 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 import json
 import os
-import re
-import time
-from google import genai
-from google.genai import types
 import gspread
 import requests
+from funds_helper import (
+    CACHE_TTL_DAYS,
+    parse_date_flex,
+    resolve_funds_map,
+)
 from time_utils import IST, format_run_timestamp
 
 TAB_NAME = "IND-Gap-EP-MOM"
-CACHE_TAB_NAME = "_Funds_Cache"
-CACHE_TTL_DAYS = 15
 HEADERS_ROW = ["Symbol", "Scans", "Volume", "Funds", "Run Time (IST / CET)", "Date"]
-
-
-def parse_date_flex(text):
-  """Parse YYYY-MM-DD or DD/MM/YYYY into a date object, or return None."""
-  s = (text or "").strip()
-  for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
-    try:
-      return datetime.strptime(s, fmt).date()
-    except ValueError:
-      continue
-  return None
 
 
 def week_key(d):
@@ -129,93 +117,6 @@ def fetch_batch_volumes(symbols):
   return volumes
 
 
-def get_or_create_cache_sheet(spreadsheet):
-  """Get or create hidden _Funds_Cache sheet for 30-day quarterly fund count caching."""
-  try:
-    return spreadsheet.worksheet(CACHE_TAB_NAME)
-  except getattr(gspread, "WorksheetNotFound", Exception):
-    spreadsheet.batch_update({
-        "requests": [{
-            "addSheet": {
-                "properties": {"title": CACHE_TAB_NAME, "hidden": True}
-            }
-        }]
-    })
-    cache_sheet = spreadsheet.worksheet(CACHE_TAB_NAME)
-    cache_sheet.update(
-        range_name="A1:C1",
-        values=[["Symbol", "Funds", "Updated Date"]],
-        value_input_option="USER_ENTERED",
-    )
-    return cache_sheet
-
-
-def load_funds_cache(cache_sheet, today_date):
-  """Load {symbol: funds_int} for entries verified within CACHE_TTL_DAYS."""
-  rows = cache_sheet.get_all_values()
-  cache = {}
-  for row in rows[1:]:
-    if len(row) < 3:
-      continue
-    sym = row[0].strip()
-    updated = parse_date_flex(row[2])
-    if not sym or updated is None:
-      continue
-    if (today_date - updated).days >= CACHE_TTL_DAYS:
-      continue
-    try:
-      cache[sym] = int(row[1].strip())
-    except ValueError:
-      continue
-  return cache
-
-
-def save_funds_cache(cache_sheet, all_entries):
-  """Persist updated {symbol: (funds_int, date_str)} entries to _Funds_Cache."""
-  rows = [["Symbol", "Funds", "Updated Date"]]
-  for sym in sorted(all_entries):
-    funds_val, date_str = all_entries[sym]
-    rows.append([sym, funds_val, date_str])
-  cache_sheet.batch_clear([f"A1:C{max(len(rows) + 20, 200)}"])
-  cache_sheet.update(
-      range_name=f"A1:C{len(rows)}",
-      values=rows,
-      value_input_option="USER_ENTERED",
-  )
-
-
-def fetch_funds_count_gemini(ai_client, symbol):
-  """Query Gemini with Google Search grounding for Total MF + FII/FPI count as compact JSON."""
-  prompt = (
-      f"For Indian NSE stock {symbol}, find the latest quarterly shareholding "
-      "count of Mutual Fund (MF) schemes and FII/FPI investors. "
-      'Reply ONLY with compact JSON: {"mf": <int>, "fii": <int>, "total": <int>} '
-      "where total = mf + fii."
-  )
-  try:
-    response = ai_client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-            temperature=0.0,
-            max_output_tokens=128,
-        ),
-    )
-    raw = (response.text or "").strip()
-    match = re.search(r"\{.*?\}", raw, re.S)
-    if not match:
-      return None
-    data = json.loads(match.group(0))
-    if "total" in data and data["total"] is not None:
-      return int(data["total"])
-    if "mf" in data and "fii" in data:
-      return int(data["mf"]) + int(data["fii"])
-  except Exception:
-    return None
-  return None
-
-
 def resolve_target_date(raw_target_date=None):
   """Return (target_date, is_manual_override) using IST today if blank."""
   raw = (raw_target_date or "").strip()
@@ -300,44 +201,19 @@ def main():
   common_matches = get_common_today_symbols(spreadsheet, today_date)
   symbols_only = [sym for sym, _ in common_matches]
   volumes = fetch_batch_volumes(symbols_only)
+  funds_map, _ = resolve_funds_map(spreadsheet, symbols_only, today_date)
 
-  cache_sheet = get_or_create_cache_sheet(spreadsheet)
-  fresh_cache = load_funds_cache(cache_sheet, today_date)
-
-  # Preserve all valid cache entries so unreferenced symbols aren't lost on update
-  raw_cache_rows = cache_sheet.get_all_values()
-  all_cache_entries = {}
-  for r in raw_cache_rows[1:]:
-    if len(r) >= 3 and r[0].strip():
-      try:
-        all_cache_entries[r[0].strip()] = (int(r[1].strip()), r[2].strip())
-      except ValueError:
-        continue
-
-  ai_client = None
-  cache_dirty = False
-  new_rows = []
-
-  for sym, scans_label in common_matches:
-    if sym in fresh_cache:
-      funds_val = fresh_cache[sym]
-    else:
-      if ai_client is None:
-        ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-      funds_val = fetch_funds_count_gemini(ai_client, sym)
-      if funds_val is not None:
-        all_cache_entries[sym] = (funds_val, today_iso)
-        cache_dirty = True
-      else:
-        funds_val = "N/A"
-      time.sleep(3)
-
-    new_rows.append(
-        [sym, scans_label, volumes.get(sym, 0), funds_val, run_ts, today_iso]
-    )
-
-  if cache_dirty:
-    save_funds_cache(cache_sheet, all_cache_entries)
+  new_rows = [
+      [
+          sym,
+          scans_label,
+          volumes.get(sym, 0),
+          funds_map.get(sym, "N/A"),
+          run_ts,
+          today_iso,
+      ]
+      for sym, scans_label in common_matches
+  ]
 
   upsert_current_week_rows(
       spreadsheet,
