@@ -7,7 +7,8 @@ Automated pipeline that queries TradingView's stock scanner APIs, enriches morni
 ## Architecture Overview
 
 ```text
-TradingView Scanner API (India & US)
+TradingView Scanner API (India & US) & Macro Calendar
+   ├── 08:30 IST (Mon)      ──▶ fetch_weekly_calendar.py (+ Gemini)──▶ Google Sheet: [Mobile!A37:B]
    ├── 14:00 IST (Mon–Fri) ──▶ fetch_gappers.py (+ Gemini Search) ──▶ Google Sheet: [IND-Gappers]
    ├── 14:50 IST (Mon–Fri) ──▶ fetch_ep_2b.py                     ──▶ Google Sheet: [IND-EP-2B]
    ├── 15:00 IST (Mon–Fri) ──▶ fetch_IND_MOM_bursts.py (+ Gemini) ──▶ Google Sheet: [IND-MOM-Bursts]
@@ -38,6 +39,7 @@ Push to main (*.py / workflows) ──▶ update_docs.yml ──▶ generate_doc
 | `fetch_ep_2b.py` | `IND-EP-2B` | TradingView India (`NSE`, `type == "stock"`)<br>`close > 10` INR, `market_cap_basic > 5,000,000,000` INR, `change_from_open > 2.5%`, `Value.Traded > 700,000,000` INR (top 100 by `Value.Traded`) | Scans EP candidates, upserts 3 adjacent columns (`Symbol \| Industry \| Catalyst`, Row 1 = `YYYY-MM-DD \| IST/CET \| Catalyst`) sorted alphabetically by `Industry`, reuses recent <=80-word catalysts or queries `gemini-3.5-flash-lite` + Google Search, retains the latest 5 ISO weeks, applies per-week pastel fills, and builds a horizontal Industry bar chart under each week. |
 | `fetch_IND_MOM_bursts.py` | `IND-MOM-Bursts` | TradingView India (`NSE`)<br>`close > 15` INR, `market_cap_basic >= 20,000,000,000` INR, `10% < Perf.W < 20%`, `Value.Traded\|1M > 100,000,000` INR, `average_volume_30d_calc > 100,000` | Extracts matching stocks & industries sorted A–Z by `Industry`, summarizes each main catalyst (<100 words) via `gemini-3.5-flash-lite` + Google Search, upserts 3 columns per `DD/MM/YYYY` date (Row 1 = Date + `IST / CET` run time, Row 2 = `Symbol \| Industry \| Catalyst`), and removes Week 1 after Week 3's Friday entry. |
 | `fetch_gap_ep_mom.py` | `IND-Gap-EP-MOM`, `_Funds_Cache` (hidden) | Google Sheets (`&ge;2` of `IND-EP-2B`, `IND-Gappers`, `IND-MOM-Bursts`), TradingView (`volume`), Gemini Search (`MF + FII/FPI` count) | Finds today's stocks appearing in at least 2 of 3 scans (`GAP+EP+MOM` sorted first), fetches live TradingView volumes in 1 batch call, looks up Total MF + FII/FPI count via `funds_helper.py` (cached 15 days in `_Funds_Cache`), and keeps only current ISO week rows with same-day upsert. |
+| `fetch_weekly_calendar.py` | `Mobile` (`A37:B`) | Deterministic calendar rules + Gemini Search (`FOMC`, `RBI MPC`, `CPI`, `NFP`, `PCE/PPI`, `NSE F&O Expiry`, holidays) | Builds a mobile-friendly weekly US & India swing caution calendar below US Breadth (`A37:B`) with overall risk posture banner, color-coded event rows, and a Next Week Heads-Up preview. |
 | `fetch_IND_RevBullish.py` | `IND-RevBullish`, `_Funds_Cache` (hidden) | TradingView India (`NSE`)<br>`close > 20` INR, `ADRP >= 2%`, `Perf.W` `-20%` to `-4.5%`, `change_from_open` `-1%` to `1%`, `close * average_volume_90d_calc > 100,000,000` INR, `market_cap_basic >= 10,000,000,000` INR | Extracts `Funds` counts for all matching setups first (via `funds_helper.py`), summarizes each pullback catalyst (`<= 50–70` words) via `gemini-3.5-flash-lite` + Google Search only where `Funds > 70` (leaving `Catalyst` blank for the rest), sorts by `Funds` descending, upserts 3 columns per `DD/MM/YYYY` date (`Symbol \| Funds \| Catalyst`), and keeps only the current ISO week. |
 | `funds_helper.py` | `_Funds_Cache` (hidden) | Shared helper module | Implements 15-day `_Funds_Cache` read/write and `gemini-3.5-flash-lite` + Google Search MF + FII/FPI fund-count lookup shared by `fetch_gap_ep_mom.py` and `fetch_IND_RevBullish.py`. |
 | `fetch_ind_10_percent.py` | `IND-Study-10Per` | TradingView India (`NSE`)<br>`close > 10` INR, `volume\|1W > 100,000`, `Perf.W > 10` (Up) / `Perf.W < -10` (Down) | Counts NSE stocks up/down >10% over 1W via `weekly_movers_helper.py`, upserts today's IST row in `A:E` (positive counts in `B:C`, `=-C` helper in `D`, `Run Time` in `E`), and maintains a diverging stacked column chart (green Up above 0, red Down below 0). |
@@ -76,9 +78,10 @@ The target spreadsheet (`GSHEET_ID`) contains ten active tabs (plus hidden `_Fun
 7. **`IND-RevBullish`** — Horizontal 3-column-per-date pullback watchlist (`DD/MM/YYYY` + `IST / CET` run time in Row 1; `Symbol`, `Funds`, `Catalyst` in Row 2, sorted by `Funds` descending) of liquid NSE pullback candidates (`-4.5%` to `-20%` 1W), maintained by `fetch_IND_RevBullish.py` with 15-day cached MF + FII/FPI counts (`_Funds_Cache`), `<= 50–70`-word Gemini catalyst summaries generated only when `Funds > 70` (`Catalyst` left blank otherwise), and **1-week-only retention** (previous week deleted when the new ISO week begins). All matching symbols are included in `send_watchlist_email.py`.
 8. **`IND-Study-10Per`** — Daily NSE 1-week ±10% movers count (`Date`, `Up 10%+ (1W)`, `Down 10%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart (green Up bars above 0, red Down bars below 0) maintained by `fetch_ind_10_percent.py`.
 9. **`US-Study-20Per`** — Daily US (NASDAQ, NYSE, NYSE Arca) 1-week ±20% movers count (`Date`, `Up 20%+ (1W)`, `Down 20%+ (1W)` in `A:C`, `=-C` helper in `D`, `Run Time (IST / CET)` in `E`) and embedded diverging stacked column chart maintained by `fetch_us_20_percent.py`.
-10. **`Mobile`** — Mobile-friendly summary and regime dashboard driven by spreadsheet formulas reading from `IND-Data` and `US-Data`:
+10. **`Mobile`** — Mobile-friendly summary, regime dashboard (`A1:B35` driven by formulas reading `IND-Data` and `US-Data`), and weekly US/India swing caution calendar (`A37:B...` written by `fetch_weekly_calendar.py`):
    - **Market Stages**: `WASHOUT` (20 EMA < 15%), `THRUST` (Up 4%+ >= 250 IN / 500 US), `BOUNCE` (20 EMA >= 30% & 40 DMA < 40%), `TREND` (40 DMA >= 50%), or `BREAKDOWN`.
    - **Chop / Regime Quality Detector**: Compares today vs. yesterday (`COUNTA - 1`) to flag Failed Follow-Through (strong Up 4%+ yesterday followed by falling 20 EMA % today), Ping-Pong Reversals, or Sideways Dead-Zones.
+   - **Weekly Swing Calendar (`A37:B...`)**: Clears and rewrites rows `37..85` cleanly with a Weekly Risk Posture summary, this week's US/India caution dates, and a Next Week Heads-Up preview.
 
 ---
 
@@ -120,6 +123,7 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
 
 | Workflow File | Name | Triggers | Runs | Required Secrets |
 | :--- | :--- | :--- | :--- | :--- |
+| `.github/workflows/weekly_calendar.yml` | Weekly Swing Calendar | `cron: '0 3 * * 1'` (03:00 UTC / 08:30 IST, Monday), `workflow_dispatch` (optional `target_date`) | `fetch_weekly_calendar.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
 | `.github/workflows/morning_gappers.yml` | Morning India Pre-Market Gappers | `cron: '30 8 * * 1-5'` (08:30 UTC / 14:00 IST, Mon–Fri), `workflow_dispatch` | `fetch_gappers.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
 | `.github/workflows/watchlist_email.yml` | Daily TradingView Watchlist Email | `cron: '45 9 * * 1-5'` (09:45 UTC / 15:15 IST, Mon–Fri), `workflow_dispatch` | `send_watchlist_email.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` |
 | `.github/workflows/ind_mom_bursts.yml` | Fetch IND MOM Bursts 10-20 Per | `cron: '30 9 * * 1-5'` (09:30 UTC / 15:00 IST, Mon–Fri), `workflow_dispatch` | `fetch_IND_MOM_bursts.py` | `GSHEET_ID`, `GCP_CREDENTIALS`, `GEMINI_API_KEY` |
@@ -136,7 +140,7 @@ Re-running workflows manually (`workflow_dispatch`) or re-triggering on the same
 
 `update_docs.yml` automatically regenerates `docs/index.html` on pushes to `main` by running `generate_docs.py`, which inspects the codebase with specific regex and positional assumptions:
 - **Filter extraction (`extract_number`)** matches `"left": "<field_name>"` followed by `"right": <number>` in `fetch_breadth.py`, `fetch_us_breadth.py`, `fetch_gappers.py`, `fetch_ep_2b.py`, `fetch_ind_10_percent.py`, `fetch_us_20_percent.py`, `fetch_IND_MOM_bursts.py`, and `fetch_IND_RevBullish.py` (with `MIN_DOLLAR_VOL_90D` matched directly by constant name).
-- **Model extraction (`extract_model`)** searches `fetch_gappers.py`, `funds_helper.py`, and `fetch_IND_RevBullish.py` for `model = "..."`. If you rename filter fields, change filter structure, or add new scanner criteria, `generate_docs.py` will fall back to stale defaults or omit the new filter unless updated.
+- **Model extraction (`extract_model`)** searches `fetch_gappers.py`, `funds_helper.py`, `fetch_IND_RevBullish.py`, and `fetch_weekly_calendar.py` for `model = "..."`. If you rename filter fields, change filter structure, or add new scanner criteria, `generate_docs.py` will fall back to stale defaults or omit the new filter unless updated.
 - **Cron extraction (`extract_crons`)** indexes `morning_crons[0]`, `daily_crons[0]`, and `daily_crons[1]` in order, while the **Local Market Time** labels (e.g., `09:15 IST`, `15:45 IST`, `16:15 EST`), script descriptions, and `Mobile` tab regime rules are hardcoded in the HTML template inside `generate_docs.py`.
 
 Whenever you modify scanner filters, add/rename scripts or tabs, or adjust workflow cron expressions, update `generate_docs.py` in the same commit so the generated GitHub Pages documentation never drifts from production behavior.

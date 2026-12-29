@@ -51,6 +51,8 @@ confluence_code = read_file("fetch_gap_ep_mom.py")
 funds_code = read_file("funds_helper.py")
 rev_yml = read_file(".github/workflows/ind_rev_bullish.yml")
 rev_code = read_file("fetch_IND_RevBullish.py")
+cal_yml = read_file(".github/workflows/weekly_calendar.yml")
+cal_code = read_file("fetch_weekly_calendar.py")
 
 in_price = extract_number(india_code, "close", "10")
 in_mcap = extract_number(india_code, "market_cap_basic", "5,000,000,000")
@@ -113,6 +115,8 @@ rev_perf_match = re.search(
 rev_perf_low = rev_perf_match.group(1).strip() if rev_perf_match else "-20"
 rev_perf_high = rev_perf_match.group(2).strip() if rev_perf_match else "-4.5"
 rev_ai_model = extract_model(rev_code)
+cal_crons = extract_crons(cal_yml)
+cal_ai_model = extract_model(cal_code)
 lookback_match = re.search(r"LOOKBACK_COUNT\s*=\s*(\d+)", watchlist_code)
 watchlist_lookback = lookback_match.group(1) if lookback_match else "5"
 
@@ -152,6 +156,7 @@ html = f"""<!DOCTYPE html>
         <tr><th>Workflow</th><th>File</th><th>Cron (UTC)</th><th>Local Market Time</th><th>Action Performed</th></tr>
       </thead>
       <tbody>
+        <tr><td><strong>Weekly Swing Calendar</strong></td><td><code>weekly_calendar.yml</code></td><td><code>{cal_crons[0] if cal_crons else '0 3 * * 1'}</code></td><td><strong>08:30 IST</strong> (Every Mon)</td><td>Writes US &amp; India swing caution dates (this week + next week heads-up) into <code>Mobile!A37:B</code></td></tr>
         <tr><td><strong>Morning India Gappers</strong></td><td><code>morning_gappers.yml</code></td><td><code>{morning_crons[0] if morning_crons else '30 8 * * 1-5'}</code></td><td><strong>14:00 IST</strong> (Mon&ndash;Fri)</td><td>Scans NSE gappers, researches AI catalysts, appends to <code>IND-Gappers</code> tab</td></tr>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '20 9 * * 1-5'}</code></td><td><strong>14:50 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols &amp; Industry bars into <code>IND-EP-2B</code> tab</td></tr>
         <tr><td><strong>Fetch IND MOM Bursts 10-20 Per</strong></td><td><code>ind_mom_bursts.yml</code></td><td><code>{mom_crons[0] if mom_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 10&ndash;20% 1W momentum bursts &amp; AI catalysts to <code>IND-MOM-Bursts</code> tab</td></tr>
@@ -225,6 +230,7 @@ html = f"""<!DOCTYPE html>
     <ul>
       <li><strong>Market Stages:</strong> <code>WASHOUT</code> (20 EMA &lt; 15%), <code>THRUST</code> (Up 4%+ &ge; 250 IN / 500 US), <code>BOUNCE</code> (20 EMA &ge; 30% &amp; 40 DMA &lt; 40%), <code>TREND</code> (40 DMA &ge; 50%), or <code>BREAKDOWN</code>.</li>
       <li><strong>Chop / Regime Quality Detector:</strong> Compares today vs. yesterday (<code>COUNTA - 1</code>) to flag <strong>Failed Follow-Through</strong> (strong Up 4%+ yesterday followed by falling 20 EMA % today), <strong>Ping-Pong Reversals</strong>, or <strong>Sideways Dead-Zones</strong>.</li>
+      <li><strong>Weekly Swing Caution Calendar (<code>Mobile!A37:B</code> via <code>fetch_weekly_calendar.py</code>):</strong> Hybrid engine combining deterministic calendar rules (Holiday Lull, Month/Quarter-End Rebalancing, Quad Witching / Monthly US OpEx, Thanksgiving Week, Tax-Loss Harvesting, Aug Doldrums, Peak Earnings) with <code>{cal_ai_model}</code> + Google Search Grounding for US &amp; India macro releases, FOMC/RBI MPC, NSE monthly F&amp;O expiry, and exchange holidays (current week + Next Week Heads-Up).</li>
     </ul>
   </div>
   <div class="card">

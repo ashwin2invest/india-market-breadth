@@ -1,0 +1,30 @@
+name: Weekly Swing Calendar
+
+on:
+  schedule:
+    # 03:00 UTC = 08:30 IST / 8:30 AM IST (Every Monday)
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: 'Optional reference date (YYYY-MM-DD or DD/MM/YYYY) for testing'
+        required: false
+        default: ''
+
+jobs:
+  update-weekly-calendar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install libraries
+        run: pip install gspread google-genai
+      - name: Build Weekly Caution Calendar in Mobile Tab
+        env:
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TARGET_DATE: ${{ github.event.inputs.target_date }}
+        run: python fetch_weekly_calendar.py
