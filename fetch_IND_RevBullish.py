@@ -56,7 +56,7 @@ def parse_existing_blocks(all_values):
 
 def fetch_rev_bullish_items():
   """Query TradingView India Scanner for bullish pullback setup candidates."""
-  # Criteria: NSE, Price > 20 INR, ADR >= 2%, Perf 1W -20% to -5%,
+  # Criteria: NSE, Price > 20 INR, ADR >= 2%, Perf 1W -20% to -4.5%,
   # Chg from open -1% to 1%, Mkt cap >= 10B INR, Price * avg vol 90D > 100M INR
   tv_url = "https://scanner.tradingview.com/india/scan"
   headers = {"User-Agent": "Mozilla/5.0"}
@@ -65,7 +65,7 @@ def fetch_rev_bullish_items():
           {"left": "exchange", "operation": "equal", "right": "NSE"},
           {"left": "close", "operation": "greater", "right": 20},
           {"left": "ADRP", "operation": "egreater", "right": 2},
-          {"left": "Perf.W", "operation": "in_range", "right": [-20, -5]},
+          {"left": "Perf.W", "operation": "in_range", "right": [-20, -4.5]},
           {
               "left": "change_from_open",
               "operation": "in_range",

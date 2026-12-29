@@ -106,6 +106,12 @@ rev_val_90d = (
 )
 rev_funds_match = re.search(r"MIN_FUNDS_FOR_CATALYST\s*=\s*(\d+)", rev_code)
 rev_min_funds = rev_funds_match.group(1) if rev_funds_match else "70"
+rev_perf_match = re.search(
+    r'"left":\s*"Perf\.W"[^}]+?"right":\s*\[\s*([^,\]]+),\s*([^\]]+)\s*\]',
+    rev_code,
+)
+rev_perf_low = rev_perf_match.group(1).strip() if rev_perf_match else "-20"
+rev_perf_high = rev_perf_match.group(2).strip() if rev_perf_match else "-4.5"
 rev_ai_model = extract_model(rev_code)
 lookback_match = re.search(r"LOOKBACK_COUNT\s*=\s*(\d+)", watchlist_code)
 watchlist_lookback = lookback_match.group(1) if lookback_match else "5"
@@ -150,7 +156,7 @@ html = f"""<!DOCTYPE html>
         <tr><td><strong>India IND-EP-2B Scanner</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[0] if len(daily_crons) > 0 else '20 9 * * 1-5'}</code></td><td><strong>14:50 IST</strong> (Mon&ndash;Fri)</td><td>Logs high-turnover EP symbols &amp; Industry bars into <code>IND-EP-2B</code> tab</td></tr>
         <tr><td><strong>Fetch IND MOM Bursts 10-20 Per</strong></td><td><code>ind_mom_bursts.yml</code></td><td><code>{mom_crons[0] if mom_crons else '30 9 * * 1-5'}</code></td><td><strong>15:00 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 10&ndash;20% 1W momentum bursts &amp; AI catalysts to <code>IND-MOM-Bursts</code> tab</td></tr>
         <tr><td><strong>IND Gap EP MOM Confluence</strong></td><td><code>gap_ep_mom.yml</code></td><td><code>{confluence_crons[0] if confluence_crons else '35 9 * * 1-5'}</code></td><td><strong>15:05 IST</strong> (Mon&ndash;Fri)</td><td>Logs stocks in &ge;2 of 3 scans (<code>IND-EP-2B</code>, <code>IND-Gappers</code>, <code>IND-MOM-Bursts</code>) with TV volume &amp; MF+FII fund counts to <code>IND-Gap-EP-MOM</code></td></tr>
-        <tr><td><strong>Fetch IND RevBullish</strong></td><td><code>ind_rev_bullish.yml</code></td><td><code>{rev_crons[0] if rev_crons else '40 9 * * 1-5'}</code></td><td><strong>15:10 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE bullish pullback setups (&minus;5% to &minus;20% 1W) sorted by MF+FII Funds desc &amp; AI pullback catalysts to <code>IND-RevBullish</code> tab (current ISO week only)</td></tr>
+        <tr><td><strong>Fetch IND RevBullish</strong></td><td><code>ind_rev_bullish.yml</code></td><td><code>{rev_crons[0] if rev_crons else '40 9 * * 1-5'}</code></td><td><strong>15:10 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE bullish pullback setups ({rev_perf_high}% to {rev_perf_low}% 1W) sorted by MF+FII Funds desc &amp; AI pullback catalysts to <code>IND-RevBullish</code> tab (current ISO week only)</td></tr>
         <tr><td><strong>Daily Watchlist Email</strong></td><td><code>watchlist_email.yml</code></td><td><code>{watchlist_crons[0] if watchlist_crons else '45 9 * * 1-5'}</code></td><td><strong>15:15 IST</strong> (Mon&ndash;Fri)</td><td>Emails unique symbols from last {watchlist_lookback} columns/dates of <code>IND-EP-2B</code>, <code>IND-Gappers</code>, <code>IND-MOM-Bursts</code> &amp; <code>IND-RevBullish</code></td></tr>
         <tr><td><strong>India Market Breadth</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs 9 NSE breadth metrics to <code>IND-Data</code> tab</td></tr>
         <tr><td><strong>India 10% Weekly Movers</strong></td><td><code>daily_run.yml</code></td><td><code>{daily_crons[1] if len(daily_crons) > 1 else '15 10 * * 1-5'}</code></td><td><strong>15:45 IST</strong> (Mon&ndash;Fri)</td><td>Logs NSE 1W &plusmn;{ind10_perf_w}% counts &amp; diverging column chart to <code>IND-Study-10Per</code> tab</td></tr>
@@ -260,7 +266,7 @@ html = f"""<!DOCTYPE html>
       <li><strong>Exchange:</strong> <code>NSE</code></li>
       <li><strong>Minimum Price:</strong> <code>&gt; {rev_price} INR</code></li>
       <li><strong>Minimum ADR % (<code>ADRP</code>):</strong> <code>&ge; {rev_adr}%</code></li>
-      <li><strong>Weekly Pullback (<code>Perf, 1W</code>):</strong> <code>-20% to -5%</code></li>
+      <li><strong>Weekly Pullback (<code>Perf, 1W</code>):</strong> <code>{rev_perf_low}% to {rev_perf_high}%</code></li>
       <li><strong>Intraday Tightness (<code>Chg from open</code>):</strong> <code>-1% to 1%</code></li>
       <li><strong>90D Turnover (<code>Price &times; avg vol, 90D</code>):</strong> <code>&gt; {rev_val_90d} INR</code></li>
       <li><strong>Minimum Market Cap:</strong> <code>&ge; {rev_mcap} INR</code></li>
